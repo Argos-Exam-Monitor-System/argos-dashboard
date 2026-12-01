@@ -6,7 +6,11 @@ O frontend usa React, TypeScript e Vite. O login é feito pelo Keycloak.
 ## Pré-requisitos
 
 - Node.js 22.12+ e npm.
-- Keycloak configurado para desenvolvimento. Para rodá-lo localmente, use Docker.
+- Keycloak configurado para desenvolvimento. Localmente, use o Keycloak do
+  [`argos-infra`](https://github.com/Argos-Exam-Monitor-System/argos-infra)
+  (Docker Compose).
+- Opcional: o [`argos-backend`](https://github.com/Argos-Exam-Monitor-System/argos-backend)
+  em `http://localhost:8080` para chamadas à API.
 
 ## Como rodar
 
@@ -31,17 +35,25 @@ cadastradas no client do Keycloak.
 
 ## Keycloak local
 
-Se o container `argos-keycloak` já existir, rode `docker start argos-keycloak`.
-Para criar um container pela primeira vez, substitua `SENHA_LOCAL` por uma
-senha para o seu ambiente e execute:
+O Keycloak local é o do repositório
+[`argos-infra`](https://github.com/Argos-Exam-Monitor-System/argos-infra), que
+também sobe PostgreSQL, RabbitMQ e MinIO. Clone-o ao lado deste repositório e,
+na raiz dele, siga o README da infra:
 
 ```bash
-docker run -d --name argos-keycloak -p 127.0.0.1:8080:8080 -v argos-keycloak-data:/opt/keycloak/data -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=SENHA_LOCAL quay.io/keycloak/keycloak:26.8.2 start-dev
+cp .env.example .env
+# Edite .env e substitua as senhas de exemplo.
+docker compose up -d --build
 ```
 
-Abra o [painel de administração](http://localhost:8080/admin/) com o usuário
-`admin` e a senha definida acima. Em uma instalação nova, crie o realm
-`argos-dev` e, dentro dele, configure um client OpenID Connect:
+O Keycloak fica em `http://localhost:8081` (`KEYCLOAK_PORT` do `.env` da
+infra). A porta `8080` é usada pelo `argos-backend`; por isso não suba um
+Keycloak avulso nela.
+
+Abra o [painel de administração](http://localhost:8081/admin/) com
+`KEYCLOAK_ADMIN` e `KEYCLOAK_ADMIN_PASSWORD` do `.env` da infra. Em uma
+instalação nova, crie o realm `argos-dev` e, dentro dele, configure um client
+OpenID Connect:
 
 | Campo                           | Valor                                                           |
 | ------------------------------- | --------------------------------------------------------------- |
@@ -66,13 +78,13 @@ reproduzível da equipe, com o realm versionado, é acompanhado na
 
 Veja o arquivo [`.env.example`](.env.example).
 
-| Variável                  | Uso                                                        |
-| ------------------------- | ---------------------------------------------------------- |
-| `VITE_KEYCLOAK_URL`       | URL do Keycloak. Localmente, `http://localhost:8080`.      |
-| `VITE_KEYCLOAK_REALM`     | Realm `argos-dev`.                                         |
-| `VITE_KEYCLOAK_CLIENT_ID` | Client público `argos-dashboard`.                          |
-| `VITE_API_BASE_URL`       | URL base da API Spring, usada na integração com o backend. |
-| `VITE_APP_NAME`           | Nome da aplicação.                                         |
+| Variável                  | Uso                                                     |
+| ------------------------- | ------------------------------------------------------- |
+| `VITE_KEYCLOAK_URL`       | URL do Keycloak. Localmente, `http://localhost:8081`.   |
+| `VITE_KEYCLOAK_REALM`     | Realm `argos-dev`.                                      |
+| `VITE_KEYCLOAK_CLIENT_ID` | Client público `argos-dashboard`.                       |
+| `VITE_API_BASE_URL`       | URL da API Spring. Localmente, `http://localhost:8080`. |
+| `VITE_APP_NAME`           | Nome da aplicação.                                      |
 
 As variáveis `VITE_*` são públicas. Mantenha senhas e tokens fora do `.env`
 do frontend e do repositório.
