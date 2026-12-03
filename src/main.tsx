@@ -2,7 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
-import { session, sessionPath } from '@/features/auth/session'
+import { session } from '@/features/auth/session'
+import { sessionPath } from '@/routes/dashboard'
 import { routes } from '@/routes'
 
 async function startDashboard() {
