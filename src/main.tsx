@@ -2,16 +2,15 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
-import { session, sessionPath } from '@/features/auth/session'
+import { session } from '@/features/auth/session'
+import { sessionPath } from '@/routes/dashboard'
 import { routes } from '@/routes'
 
 async function startDashboard() {
   const root = createRoot(document.getElementById('root')!)
   root.render(
-    <main className="login-layout">
-      <div className="login-content">
-        <EstadoConsulta estado="carregando" mensagem="Verificando sessão…" />
-      </div>
+    <main className="login-loading">
+      <EstadoConsulta estado="carregando" mensagem="Verificando sessão…" />
     </main>,
   )
 

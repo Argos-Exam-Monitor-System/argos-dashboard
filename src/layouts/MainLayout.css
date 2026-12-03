@@ -167,19 +167,91 @@ main:focus-visible {
   line-height: 1.1;
 }
 
+.page-heading-subtitle {
+  margin: 6px 0 0;
+  color: var(--pergaminho);
+}
+
 .login-layout {
-  display: grid;
-  place-items: center;
+  display: flex;
+  flex-wrap: wrap;
   min-height: 100vh;
+}
+
+.login-loading {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+}
+
+.login-intro,
+.login-panel {
   padding: clamp(32px, 6vw, 96px);
+}
+
+.login-intro {
+  display: flex;
+  flex: 1.2 1 480px;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 48px;
+  background: var(--tinta);
+  color: var(--papiro);
+}
+
+.login-brand {
+  display: block;
+  width: min(420px, 100%);
+  height: auto;
+}
+
+.login-intro-copy {
+  display: grid;
+  gap: 16px;
+  max-width: 520px;
+}
+
+.login-intro-copy p:first-child {
+  font-size: clamp(2rem, 4vw, 3rem);
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.login-intro-copy p + p {
+  color: var(--pergaminho);
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.login-caption {
+  color: var(--pergaminho-suave);
+  font-size: 14px;
+}
+
+.login-layout p {
+  margin: 0;
+}
+
+.login-panel {
+  display: grid;
+  flex: 1 1 400px;
+  place-items: center;
 }
 
 .login-content {
   display: grid;
-  justify-items: center;
-  gap: 16px;
-  width: min(100%, 28rem);
-  text-align: center;
+  gap: 14px;
+  width: min(100%, 380px);
+}
+
+.login-content > p {
+  color: var(--tinta-suave);
+}
+
+.login-content .login-helper {
+  margin-top: 6px;
+  font-size: 14px;
 }
 
 .login-action {
@@ -191,6 +263,13 @@ main:focus-visible {
   color: var(--papiro);
   font: inherit;
   cursor: pointer;
+}
+
+.login-panel .login-action {
+  min-height: 52px;
+  margin-top: 10px;
+  font-size: 17px;
+  font-weight: 500;
 }
 
 .login-action:disabled {
@@ -221,17 +300,5 @@ main:focus-visible {
 
   .topbar-profile {
     margin-inline-start: auto;
-  }
-}
-
-@media (min-width: 900px) {
-  .login-layout {
-    grid-template-columns: 6fr 5fr;
-    padding-inline: 0;
-    background: linear-gradient(90deg, var(--tinta) 54.55%, var(--papiro) 54.55%);
-  }
-
-  .login-content {
-    grid-column: 2;
   }
 }
