@@ -1,118 +1,151 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { routes } from '@/routes'
-import { session, useSessionStatus } from '@/features/auth/session'
+import { session, useSessionClaims, useSessionStatus } from '@/features/auth/session'
+import { env } from '@/config/env'
+import { http } from '@/services/http/cliente'
 
 vi.mock('@/features/auth/session', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/auth/session')>()
-  return { ...original, useSessionStatus: vi.fn(), session: { login: vi.fn(), logout: vi.fn() } }
+  return {
+    ...original,
+    useSessionStatus: vi.fn(),
+    useSessionClaims: vi.fn(),
+    session: { login: vi.fn(), logout: vi.fn() },
+  }
 })
 
-function renderRoute(path: string) {
+function renderRoute(path: string, roles = ['professor'], sub = crypto.randomUUID()) {
+  vi.mocked(useSessionClaims).mockReturnValue({
+    sub,
+    name: 'Pessoa de teste',
+    realm_access: { roles },
+  })
   const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<RouterProvider router={router} />)
-  return router
+  const view = render(<RouterProvider router={router} />)
+  return { ...view, router, sub }
 }
 
 describe('Navegação do dashboard', () => {
+  const originalMode = env.mockResources
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(useSessionStatus).mockReturnValue('authenticated')
+    env.mockResources = true
   })
-
-  it('redireciona a raiz, mantém a ordem dos links e mostra o perfil', async () => {
-    const router = renderRoute('/')
-
-    expect(await screen.findByRole('heading', { name: 'Minhas sessões' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/sessoes')
-    expect(screen.getAllByRole('link').map((link) => link.textContent)).toEqual([
-      '',
-      'Sessões',
-      'Sala de espera',
-      'Ao vivo',
-      'Relatórios',
-      'Coordenação',
-    ])
-    expect(screen.getByRole('link', { current: 'page', name: 'Sessões' })).toBeInTheDocument()
-    expect(screen.getByRole('group', { name: 'Perfil de demonstração' })).toHaveTextContent(
-      'Helena DuarteAplicadoraHD',
-    )
+  afterEach(() => {
+    env.mockResources = originalMode
+    vi.restoreAllMocks()
   })
 
   it.each([
-    ['Sessões', '/sessoes', 'Minhas sessões'],
-    ['Sala de espera', '/sessoes/espera', 'Sala de espera'],
-    ['Ao vivo', '/sessoes/ao-vivo', 'Sessão ao vivo'],
-    ['Relatórios', '/relatorios', 'Relatórios'],
-    ['Coordenação', '/coordenacao', 'Histórico institucional'],
-  ])('abre %s e destaca somente o destino ativo', async (name, path, title) => {
-    const user = userEvent.setup()
-    const router = renderRoute('/acesso-negado')
+    { roles: ['professor'], links: ['Sessões', 'Presets', 'Relatórios'] },
+    { roles: ['coordenador'], links: ['Sessões', 'Presets', 'Relatórios', 'Coordenação'] },
+    {
+      roles: ['professor', 'coordenador'],
+      links: ['Sessões', 'Presets', 'Relatórios', 'Coordenação'],
+    },
+  ])(
+    'CT-012 · abre o destino do login e cria uma sessão própria com $roles',
+    async ({ roles, links }) => {
+      const user = userEvent.setup()
+      const first = renderRoute('/login', roles)
+      expect(await screen.findByRole('heading', { name: 'Minhas sessões' })).toBeVisible()
+      expect(first.router.state.location.pathname).toBe('/sessoes')
+      expect(
+        within(screen.getByRole('navigation', { name: 'Navegação principal' }))
+          .getAllByRole('link')
+          .map((link) => link.textContent),
+      ).toEqual(['', ...links])
+      expect(screen.getByRole('link', { current: 'page', name: 'Sessões' })).toBeVisible()
+      await user.type(screen.getByLabelText('Título da avaliação'), 'Sessão própria de teste')
+      await user.type(screen.getByLabelText('Turma'), 'INF-3')
+      await user.type(screen.getByLabelText('Horário-limite'), '2026-12-18T14:00')
+      await user.selectOptions(
+        screen.getByLabelText('Preset'),
+        screen.getByRole('option', { name: 'Programação sem IA' }),
+      )
+      await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
+      expect(await screen.findByRole('status')).toHaveTextContent(
+        /Sessão criada. Código de ingresso: [A-F0-9]{6}/,
+      )
+      const createdRow = (await screen.findByText('Sessão própria de teste')).closest('li')
+      expect(createdRow).toHaveTextContent('Criada')
+      expect(createdRow).toHaveTextContent('INF-3')
+      first.unmount()
+      const other = renderRoute('/sessoes', roles)
+      await screen.findByText('Prova 2 · Redes I')
+      expect(screen.queryByText('Sessão própria de teste')).toBeNull()
+      other.unmount()
+      renderRoute('/sessoes', roles, first.sub)
+      expect(await screen.findByText('Sessão própria de teste')).toBeVisible()
+      expect(screen.queryByText(/Código de ingresso/)).toBeNull()
+    },
+  )
 
-    await user.click(screen.getByRole('link', { name }))
-
-    expect(await screen.findByRole('heading', { name: title, level: 1 })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(path)
-    expect(screen.getAllByRole('link', { current: 'page' })).toEqual([
-      screen.getByRole('link', { name }),
-    ])
-    const main = screen.getByRole('main')
-    expect(main).toHaveTextContent(new RegExp(`^${title}$`))
-    expect(main).toHaveFocus()
-  })
-
-  it('permite ir a Ao vivo pela marca e aciona o logout pelo perfil', async () => {
-    const user = userEvent.setup()
-    const router = renderRoute('/sessoes')
-
-    await user.click(screen.getByRole('link', { name: /argos/i }))
-    expect(await screen.findByRole('heading', { name: 'Sessão ao vivo' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/sessoes/ao-vivo')
-
-    await user.click(screen.getByRole('button', { name: 'Sair' }))
+  it.each([
+    '/',
+    '/login',
+    '/sessoes',
+    '/sessoes/espera',
+    '/sessoes/ao-vivo',
+    '/sessoes/previa',
+    '/presets',
+    '/relatorios',
+    '/coordenacao',
+  ])('CT-091 · participante em %s não carrega recursos', async (path) => {
+    env.mockResources = false
+    const get = vi.spyOn(http, 'get')
+    const post = vi.spyOn(http, 'post')
+    const { router } = renderRoute(path, ['participante'])
+    expect(await screen.findByRole('heading', { name: 'Acesso negado' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/acesso-negado')
+    expect(screen.getAllByRole('link')).toHaveLength(1)
+    await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
     expect(session.logout).toHaveBeenCalledOnce()
+    expect(get).not.toHaveBeenCalled()
+    expect(post).not.toHaveBeenCalled()
   })
 
-  it('redireciona o endereço antigo da prévia para Ao vivo', async () => {
-    const router = renderRoute('/sessoes/previa')
-
-    expect(await screen.findByRole('heading', { name: 'Sessão ao vivo' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/sessoes/ao-vivo')
+  it.each([
+    { roles: ['professor'], title: 'Acesso negado' },
+    { roles: [], title: 'Acesso negado' },
+    { roles: ['coordenador'], title: 'Histórico institucional' },
+    { roles: ['professor', 'coordenador'], title: 'Histórico institucional' },
+  ])('protege Coordenação por URL para $roles', async ({ roles, title }) => {
+    renderRoute('/coordenacao', roles)
+    expect(await screen.findByRole('heading', { name: title })).toBeVisible()
   })
 
-  it('abre Acesso negado sem destacar um item no menu', async () => {
-    renderRoute('/acesso-negado')
-
-    expect(screen.getByRole('heading', { name: 'Acesso negado' })).toBeInTheDocument()
-    expect(screen.getByRole('navigation')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { current: 'page' })).not.toBeInTheDocument()
+  it('nega acesso a conta sem papel autorizado em Sessões', async () => {
+    renderRoute('/sessoes', ['offline_access'])
+    expect(await screen.findByRole('heading', { name: 'Acesso negado' })).toBeVisible()
   })
 
-  it('protege o acesso direto e oferece o login do Keycloak', async () => {
-    vi.mocked(useSessionStatus).mockReturnValue('anonymous')
+  it('navega pelos atalhos com foco no conteúdo e mantém a rota antiga de prévia', async () => {
     const user = userEvent.setup()
-    const router = renderRoute('/sessoes/espera')
-
-    await user.click(await screen.findByRole('button', { name: 'Entrar' }))
+    const { router } = renderRoute('/sessoes/previa')
+    expect(await screen.findByRole('heading', { name: 'Sessão ao vivo' })).toBeVisible()
+    await user.click(screen.getByRole('link', { name: 'Presets' }))
+    expect(screen.getByRole('link', { current: 'page', name: 'Presets' })).toBeVisible()
+    expect(screen.getByRole('main')).toHaveFocus()
+    await user.click(screen.getByRole('link', { name: /ARGOS/ }))
+    expect(router.state.location.pathname).toBe('/sessoes')
+    await screen.findByText('Prova 2 · Redes I')
+  })
+  it('oferece o login Keycloak no acesso anônimo por URL', async () => {
+    vi.mocked(useSessionStatus).mockReturnValue('anonymous')
+    const { router } = renderRoute('/sessoes')
+    await userEvent.click(await screen.findByRole('button', { name: 'Entrar' }))
     expect(router.state.location.pathname).toBe('/login')
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
     expect(session.login).toHaveBeenCalledOnce()
   })
-
-  it('redireciona para Sessões ao abrir o login com autenticação', async () => {
-    const router = renderRoute('/login')
-
-    expect(await screen.findByRole('heading', { name: 'Minhas sessões' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/sessoes')
-  })
-
   it('volta ao login com uma mensagem quando a sessão expira', async () => {
     vi.mocked(useSessionStatus).mockReturnValue('expired')
-    const router = renderRoute('/relatorios')
-
+    const { router } = renderRoute('/relatorios')
     expect(await screen.findByRole('alert')).toHaveTextContent('Sua sessão expirou.')
     expect(router.state.location.pathname).toBe('/login')
-    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).toBeNull()
   })
 })

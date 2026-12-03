@@ -1,17 +1,22 @@
 import { Link, NavLink } from 'react-router-dom'
 import argosLogo from '@/assets/argos.svg'
 import { TopBarProfile } from '@/components/molecules/TopBarProfile'
-import { dashboardLinks } from '@/routes/dashboard'
+import { useSessionClaims } from '@/features/auth/session'
+import { canAccess, dashboardRoutes, landingPath } from '@/routes/dashboard'
 
 export function TopBar() {
+  const claims = useSessionClaims()
+  const links = dashboardRoutes.filter(
+    (route) => route.label && canAccess(claims, route.coordinatorOnly),
+  )
   return (
     <header className="topbar">
       <nav className="container topbar-inner" aria-label="Navegação principal">
-        <Link className="brand" to="/sessoes/ao-vivo">
-          <img src={argosLogo} alt="ARGOS, ir para a sessão ao vivo" />
+        <Link className="brand" to={landingPath(claims)}>
+          <img src={argosLogo} alt="ARGOS, início" />
         </Link>
         <div className="topbar-links">
-          {dashboardLinks.map(({ path, label }) => (
+          {links.map(({ path, label }) => (
             <NavLink key={path} to={path} end>
               {label}
             </NavLink>

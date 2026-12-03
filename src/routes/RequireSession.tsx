@@ -1,12 +1,20 @@
-import { Navigate } from 'react-router-dom'
-import { loginPath, useSessionStatus } from '@/features/auth/session'
+import { matchPath, Navigate, useLocation } from 'react-router-dom'
+import { loginPath, useSessionClaims, useSessionStatus } from '@/features/auth/session'
 import { MainLayout } from '@/layouts/MainLayout'
 import { LoginPage } from '@/pages/LoginPage'
+import { canAccess, dashboardRoutes, deniedPath, landingPath } from '@/routes/dashboard'
 
 export function RequireSession() {
   const status = useSessionStatus()
-
-  if (status === 'authenticated') return <MainLayout />
+  const claims = useSessionClaims()
+  const { pathname } = useLocation()
   if (status === 'signing-out') return <LoginPage />
-  return <Navigate to={loginPath} replace />
+  if (status !== 'authenticated') return <Navigate to={loginPath} replace />
+  if (pathname === '/') return <Navigate to={landingPath(claims)} replace />
+
+  const route = dashboardRoutes.find(({ path }) => matchPath(path, pathname))
+  if (!matchPath(deniedPath, pathname) && (!route || !canAccess(claims, route.coordinatorOnly))) {
+    return <Navigate to={deniedPath} replace />
+  }
+  return <MainLayout key={claims?.sub} />
 }

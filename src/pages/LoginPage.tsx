@@ -1,6 +1,12 @@
 import { Navigate } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
-import { session, sessionPath, type SessionStatus, useSessionStatus } from '@/features/auth/session'
+import {
+  session,
+  useSessionClaims,
+  type SessionStatus,
+  useSessionStatus,
+} from '@/features/auth/session'
+import { landingPath } from '@/routes/dashboard'
 
 const errors: Partial<Record<SessionStatus, string>> = {
   expired: 'Sua sessão expirou. Entre novamente para continuar.',
@@ -17,8 +23,9 @@ const retryLabels: Partial<Record<SessionStatus, string>> = {
 
 export function LoginPage() {
   const status = useSessionStatus()
+  const claims = useSessionClaims()
 
-  if (status === 'authenticated') return <Navigate to={sessionPath} replace />
+  if (status === 'authenticated') return <Navigate to={landingPath(claims)} replace />
 
   const isSigningOut = status === 'signing-out'
   const isSigningIn = status === 'signing-in'
