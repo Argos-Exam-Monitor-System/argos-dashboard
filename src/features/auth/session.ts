@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from 'react'
 import Keycloak from 'keycloak-js'
 import { env } from '@/config/env'
+import { sessionPath } from '@/routes/dashboard'
 
 export const loginPath = '/login'
-export const sessionPath = '/sessoes'
 
 export type SessionStatus =
   | 'checking'
@@ -80,7 +80,10 @@ export function createSession() {
         if (discardTokens) void keycloak.clearToken()
       }
       keycloak.onAuthSuccess = clearLateTokens
-      keycloak.onAuthRefreshSuccess = clearLateTokens
+      keycloak.onAuthRefreshSuccess = () => {
+        clearLateTokens()
+        listeners.forEach((listener) => listener())
+      }
 
       const authenticated = await withTimeout(
         keycloak.init({
@@ -137,6 +140,8 @@ export function createSession() {
     login,
     logout,
     getStatus: () => status,
+    getClaims: () => (status === 'authenticated' ? client?.tokenParsed : undefined),
+    getAccessToken: () => (status === 'authenticated' ? client?.token : undefined),
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => listeners.delete(listener)
@@ -148,4 +153,8 @@ export const session = createSession()
 
 export function useSessionStatus() {
   return useSyncExternalStore(session.subscribe, session.getStatus)
+}
+
+export function useSessionClaims() {
+  return useSyncExternalStore(session.subscribe, session.getClaims)
 }
