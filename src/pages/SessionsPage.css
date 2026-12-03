@@ -87,6 +87,7 @@
 .session-field-row {
   display: flex;
   flex-wrap: wrap;
+  align-items: flex-start;
   gap: 12px;
 }
 .session-field-row > * {

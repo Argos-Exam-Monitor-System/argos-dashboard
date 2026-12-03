@@ -9,7 +9,10 @@ export function SessionsPage() {
   const sessions = useSessions()
   return (
     <>
-      <PageHeading title="Minhas sessões" />
+      <PageHeading
+        title="Minhas sessões"
+        subtitle="Crie a sessão, mostre o código para a turma e confira cada aluno antes de iniciar."
+      />
       <div className="container sessions-content">
         <div className="session-groups">
           <SessionList sessions={sessions} />
