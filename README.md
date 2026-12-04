@@ -1,7 +1,16 @@
 # ARGOS Dashboard
 
-Dashboard web para aplicadores acompanharem sessões de avaliação do ARGOS.
+Dashboard web para professores e coordenadores acompanharem sessões de avaliação do ARGOS.
 O frontend usa React, TypeScript e Vite. O login é feito pelo Keycloak.
+
+A fonte de verdade do projeto (escopo, requisitos, registro de decisões,
+contratos comuns, arquitetura, modelo de dados e testes) está em
+[argos-infra/docs/project](https://github.com/Argos-Exam-Monitor-System/argos-infra/tree/develop/docs/project)
+e vale sobre qualquer documento deste repositório, issue ou cópia no Drive
+(`0312-Q15`). Antes de implementar, leia o
+[registro de decisões](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/docs/project/decisoes.md),
+os [contratos comuns](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/docs/project/contratos/README.md)
+e o [glossário](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/docs/project/glossario.md).
 
 ## Pré-requisitos
 
