@@ -1,12 +1,13 @@
 # ARGOS Dashboard
 
-Este repositório contém o dashboard web do aplicador para acompanhamento de sessões de avaliação do ARGOS.
+Este repositório contém o dashboard web de professores e coordenadores para acompanhamento de sessões de avaliação do ARGOS.
 
 ## Trabalhe a partir da issue
 
+- A fonte de verdade do projeto (escopo, requisitos, registro de decisões, contratos comuns, arquitetura, modelo de dados e testes) está em [argos-infra/docs/project](https://github.com/Argos-Exam-Monitor-System/argos-infra/tree/develop/docs/project) e vale sobre qualquer documento deste repositório, issue ou cópia no Drive (`0312-Q15`). Leia de lá o [registro de decisões](https://github.com/Argos-Exam-Monitor-System/argos-infra/tree/develop/docs/project/decisoes.md), os [contratos comuns](https://github.com/Argos-Exam-Monitor-System/argos-infra/tree/develop/docs/project/contratos/README.md) e o [glossário](https://github.com/Argos-Exam-Monitor-System/argos-infra/tree/develop/docs/project/glossario.md) antes de implementar.
 - Leia a issue, a spec correspondente em `docs/specs/` e o código que será alterado. A issue delimita a entrega. A spec registra o comportamento e os critérios de aceite. Use o protótipo como referência visual.
 - Para mudanças de fluxo, interface ou integração, mantenha uma spec curta quando a issue precisar de detalhamento. Uma issue pequena com comportamento e verificação claros já serve como spec.
-- Se as fontes divergirem em um ponto que muda escopo, comportamento ou contrato de integração, confirme a decisão antes de implementar esse ponto. Resolva detalhes locais seguindo o código existente.
+- Se as fontes divergirem em um ponto que muda escopo, comportamento ou contrato de integração, vale o `docs/project`; registre a divergência e confirme a decisão antes de implementar esse ponto. Resolva detalhes locais seguindo o código existente.
 
 ## Código e interface
 

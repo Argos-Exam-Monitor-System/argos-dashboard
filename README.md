@@ -1,6 +1,6 @@
 # ARGOS Dashboard
 
-Dashboard web para aplicadores acompanharem sessões de avaliação do ARGOS.
+Dashboard web para professores e coordenadores acompanharem sessões de avaliação do ARGOS.
 O frontend usa React, TypeScript e Vite. O login é feito pelo Keycloak.
 
 ## Pré-requisitos
