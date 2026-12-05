@@ -80,5 +80,5 @@ Build, lint e verificação de formatação passaram. O Vitest executou 33 teste
 ## Referências e dependências
 
 - Planejamento do Dashboard (D1 e D3), Declaração de Requisitos de 01/12 (RN-23) e Plano de Testes v5.6. A issue ainda cita a versão v5.5.
-- [Realm T02](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/keycloak/realm-argos.json) e [OpenAPI da T05](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/develop/docs/openapi/openapi.json).
+- [Realm T02](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/keycloak/realms/argos-dev.json) e [OpenAPI da T05](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/develop/docs/openapi/openapi.json).
 - [T12 de Presets](https://github.com/Argos-Exam-Monitor-System/argos-backend/issues/10) e [T13 de Sessões](https://github.com/Argos-Exam-Monitor-System/argos-backend/issues/11) para o aceite integrado. Os controllers consultados em `develop` retornavam exemplos fixos.
