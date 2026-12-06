@@ -1,7 +1,16 @@
 # ARGOS Dashboard
 
-Dashboard web para aplicadores acompanharem sessões de avaliação do ARGOS.
+Dashboard web para professores e coordenadores acompanharem sessões de avaliação do ARGOS.
 O frontend usa React, TypeScript e Vite. O login é feito pelo Keycloak.
+
+A fonte de verdade do projeto (escopo, requisitos, registro de decisões,
+contratos comuns, arquitetura, modelo de dados e testes) está em
+[argos-infra/docs/project](https://github.com/Argos-Exam-Monitor-System/argos-infra/tree/develop/docs/project)
+e vale sobre qualquer documento deste repositório, issue ou cópia no Drive
+(`0312-Q15`). Antes de implementar, leia o
+[registro de decisões](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/docs/project/decisoes.md),
+os [contratos comuns](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/docs/project/contratos/README.md)
+e o [glossário](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/docs/project/glossario.md).
 
 ## Pré-requisitos
 
@@ -50,41 +59,28 @@ O Keycloak fica em `http://localhost:8081` (`KEYCLOAK_PORT` do `.env` da
 infra). A porta `8080` é usada pelo `argos-backend`; por isso não suba um
 Keycloak avulso nela.
 
-Abra o [painel de administração](http://localhost:8081/admin/) com
-`KEYCLOAK_ADMIN` e `KEYCLOAK_ADMIN_PASSWORD` do `.env` da infra. Em uma
-instalação nova, crie o realm `argos-dev` e, dentro dele, configure um client
-OpenID Connect:
-
-| Campo                           | Valor                                                           |
-| ------------------------------- | --------------------------------------------------------------- |
-| Client ID                       | `argos-dashboard`                                               |
-| Client authentication           | Off                                                             |
-| Standard flow                   | On                                                              |
-| Direct access grants            | Off                                                             |
-| Método PKCE                     | `S256`                                                          |
-| Valid redirect URIs             | `http://localhost:5173/sessoes` e `http://localhost:5173/login` |
-| Valid post logout redirect URIs | `http://localhost:5173/login`                                   |
-| Web origins                     | `http://localhost:5173`                                         |
-
-No realm `argos-dev`, crie as roles `Aplicador` e `Participante`. Crie o usuário
-`aplicador-teste`, atribua a role `Aplicador` e defina uma senha local em
-**Credentials**. Use essa conta para entrar no dashboard.
-
-A configuração feita pelo painel fica no volume local do Keycloak. O ambiente
-reproduzível da equipe, com o realm versionado, é acompanhado na
-[issue #3 da infra](https://github.com/Argos-Exam-Monitor-System/argos-infra/issues/3).
+O Compose importa o realm `argos-dev` e o client público `argos-dashboard`.
+Use as contas de desenvolvimento da infra e a senha fictícia configurada no
+`.env` da infra. O dashboard lê `realm_access.roles`. Professor e coordenador
+entram em Sessões. O coordenador também tem acesso a Coordenação. O participante
+recebe Acesso negado e pode sair.
 
 ## Variáveis de ambiente
 
 Veja o arquivo [`.env.example`](.env.example).
 
-| Variável                  | Uso                                                     |
-| ------------------------- | ------------------------------------------------------- |
-| `VITE_KEYCLOAK_URL`       | URL do Keycloak. Localmente, `http://localhost:8081`.   |
-| `VITE_KEYCLOAK_REALM`     | Realm `argos-dev`.                                      |
-| `VITE_KEYCLOAK_CLIENT_ID` | Client público `argos-dashboard`.                       |
-| `VITE_API_BASE_URL`       | URL da API Spring. Localmente, `http://localhost:8080`. |
-| `VITE_APP_NAME`           | Nome da aplicação.                                      |
+| Variável                  | Uso                                                                                                                    |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `VITE_KEYCLOAK_URL`       | URL do Keycloak. Localmente, `http://localhost:8081`.                                                                  |
+| `VITE_KEYCLOAK_REALM`     | Realm `argos-dev`.                                                                                                     |
+| `VITE_KEYCLOAK_CLIENT_ID` | Client público `argos-dashboard`.                                                                                      |
+| `VITE_API_BASE_URL`       | URL da API Spring. Localmente, `http://localhost:8080`.                                                                |
+| `VITE_DATA_SOURCE`        | `mock` (padrão) usa dados de demonstração em memória por identidade. `api` usa o backend. Ambos exigem login Keycloak. |
+| `VITE_APP_NAME`           | Nome da aplicação.                                                                                                     |
+
+Em desenvolvimento, o Vite encaminha `/api/v1` para `VITE_API_BASE_URL`.
+Em produção, o Axios usa a URL configurada diretamente. Reinicie o servidor de
+desenvolvimento após alterar o modo.
 
 As variáveis `VITE_*` são públicas. Mantenha senhas e tokens fora do `.env`
 do frontend e do repositório.
@@ -92,7 +88,7 @@ do frontend e do repositório.
 ## Como testar o login
 
 1. Em uma janela anônima, abra `/sessoes`. O dashboard deve levar você a `/login`.
-2. Clique em **Entrar** e autentique-se no Keycloak com `aplicador-teste`.
+2. Clique em **Entrar** e autentique-se no Keycloak com `professor-a`.
    O navegador deve voltar para `/sessoes`.
 3. Recarregue `/sessoes`. Com uma sessão válida, o acesso deve continuar disponível.
 4. Clique em **Sair**. O dashboard deve voltar a `/login`. Abra `/sessoes`
