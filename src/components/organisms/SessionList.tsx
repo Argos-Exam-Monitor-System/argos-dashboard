@@ -1,5 +1,7 @@
 import { EstadoConsulta } from '@/components/EstadoConsulta'
+import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { ResourceError } from '@/components/molecules/ResourceError'
+import { waitingRoomPath } from '@/routes/dashboard'
 import type { useSessions } from '@/services/useSessions'
 
 const labels = { created: 'Criada', in_progress: 'Em andamento', finished: 'Finalizada' }
@@ -13,7 +15,13 @@ const month = new Intl.DateTimeFormat('pt-BR', { month: 'short' })
 const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'long', timeStyle: 'short' })
 const time = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
-export function SessionList({ sessions }: { sessions: ReturnType<typeof useSessions> }) {
+export function SessionList({
+  sessions,
+  showWaitingRoom,
+}: {
+  sessions: ReturnType<typeof useSessions>
+  showWaitingRoom: boolean
+}) {
   if (sessions.status === 'loading')
     return <EstadoConsulta estado="carregando" mensagem="Carregando sessões…" />
   if (sessions.status === 'error')
@@ -50,6 +58,15 @@ export function SessionList({ sessions }: { sessions: ReturnType<typeof useSessi
                         <small>{item.class_group}</small>
                       </div>
                       <span className={'session-status ' + item.status}>{labels[item.status]}</span>
+                      {showWaitingRoom && item.status !== 'finished' && (
+                        <Link
+                          className="workflow-link session-room-link"
+                          aria-label={`Abrir sala de espera de ${item.title}`}
+                          to={waitingRoomPath(item.id)}
+                        >
+                          Sala de espera
+                        </Link>
+                      )}
                     </li>
                   )
                 })}
@@ -60,21 +77,28 @@ export function SessionList({ sessions }: { sessions: ReturnType<typeof useSessi
       })}
       {total_pages > 1 && (
         <nav className="session-pager" aria-label="Paginação de sessões">
-          <button type="button" disabled={page === 0} onClick={() => sessions.setPage(page - 1)}>
-            Anterior
+          <button
+            type="button"
+            aria-label="Anterior"
+            disabled={page === 0}
+            onClick={() => sessions.setPage(page - 1)}
+          >
+            <InterfaceIcon name="previous" />
           </button>
           <span>
             Página {page + 1} de {total_pages}
           </span>
           <button
             type="button"
+            aria-label="Próxima"
             disabled={page + 1 >= total_pages}
             onClick={() => sessions.setPage(page + 1)}
           >
-            Próxima
+            <InterfaceIcon name="next" />
           </button>
         </nav>
       )}
     </>
   )
 }
+import { Link } from 'react-router-dom'

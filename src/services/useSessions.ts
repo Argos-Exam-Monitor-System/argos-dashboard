@@ -5,13 +5,13 @@ import { http } from '@/services/http/cliente'
 import {
   createMockSession,
   listMockSessions,
+  sessionsEndpoint,
   type PageSession,
   type SessionCreated,
   type SessionCreateRequest,
 } from '@/services/sessions'
 import { useResource } from '@/services/useResource'
 
-const path = '/api/v1/sessions'
 const size = 10
 
 export function useSessions() {
@@ -25,7 +25,8 @@ export function useSessions() {
         if (!id) throw new Error('Identidade ausente.')
         return listMockSessions({ id, name }, page, size)
       }
-      return (await http.get<PageSession>(path, { params: { page, size }, signal })).data
+      return (await http.get<PageSession>(sessionsEndpoint, { params: { page, size }, signal }))
+        .data
     },
     [id, name, page],
   )
@@ -37,7 +38,7 @@ export function useSessions() {
       if (!id) throw new Error('Identidade ausente.')
       created = createMockSession({ id, name }, request)
     } else {
-      created = (await http.post<SessionCreated>(path, request)).data
+      created = (await http.post<SessionCreated>(sessionsEndpoint, request)).data
     }
     setPage(0)
     result.reload()
