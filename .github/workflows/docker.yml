@@ -1,0 +1,25 @@
+name: Docker
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Imagem Docker
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # Confere que o Dockerfile usado no deploy (SPEC-012 do argos-infra) continua construindo.
+      - name: Construir a imagem
+        run: >-
+          docker build --pull --tag argos-dashboard:ci
+          --build-arg VITE_KEYCLOAK_URL=https://argos.example.invalid/auth .
