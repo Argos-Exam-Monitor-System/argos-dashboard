@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-type Result<T> = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: T }
+type Result<T> =
+  { status: 'loading' } | { status: 'error'; error: unknown } | { status: 'ready'; data: T }
 
 export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
   const [revision, setRevision] = useState(0)
@@ -17,7 +18,7 @@ export function useResource<T>(load: (signal: AbortSignal) => Promise<T>) {
     }
     void load(controller.signal).then(
       (data) => finish({ status: 'ready', data }),
-      () => finish({ status: 'error' }),
+      (error: unknown) => finish({ status: 'error', error }),
     )
     return () => controller.abort()
   }, [load, revision])
