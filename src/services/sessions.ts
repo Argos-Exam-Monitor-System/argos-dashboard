@@ -1,4 +1,7 @@
+import { http } from '@/services/http/cliente'
 import { presetFixtures } from '@/services/presets'
+
+export const sessionsEndpoint = '/api/v1/sessions'
 
 export interface SessionCreateRequest {
   title: string
@@ -24,12 +27,25 @@ export interface SessionCreated extends AssessmentSession {
   code: string
 }
 
+export interface AccessCode {
+  code: string
+  generated_at: string
+}
+
 export interface PageSession {
   items: AssessmentSession[]
   page: number
   size: number
   total_items: number
   total_pages: number
+}
+
+export async function getOwnTeacherId(signal: AbortSignal) {
+  const { data } = await http.get<PageSession>(sessionsEndpoint, {
+    params: { page: 0, size: 1 },
+    signal,
+  })
+  return data.items[0]?.teacher.id
 }
 
 const byOwner = new Map<string, AssessmentSession[]>()

@@ -49,6 +49,7 @@ describe('Navegação do dashboard', () => {
   ])(
     'CT-012 · abre o destino do login e cria uma sessão própria com $roles',
     async ({ roles, links }) => {
+      vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-12-18T12:00').getTime())
       const user = userEvent.setup()
       const first = renderRoute('/login', roles)
       expect(await screen.findByRole('heading', { name: 'Minhas sessões' })).toBeVisible()

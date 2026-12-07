@@ -13,6 +13,9 @@
   --tinta-suave: #6e5438;
   --pergaminho-suave: #c9b48e;
   --ouro: #edc25a;
+  --acento: #c2581c;
+  --ambar: #e09a2b;
+  --creme: #f7ebcb;
   color: var(--tinta);
   background: var(--papiro);
   font:
@@ -29,6 +32,12 @@ body {
   margin: 0;
 }
 
+html {
+  scrollbar-width: thin;
+  scrollbar-color: var(--pergaminho-suave) transparent;
+  scroll-padding-block-start: 118px;
+}
+
 .container {
   width: 100%;
   max-width: 1360px;
@@ -40,6 +49,13 @@ body {
 .page-heading {
   color: var(--papiro);
   background: var(--tinta);
+}
+
+.topbar {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 10;
+  box-shadow: 0 3px 14px rgb(44 29 15 / 16%);
 }
 
 .topbar-inner {
@@ -86,15 +102,20 @@ body {
   text-decoration: none;
 }
 
-.topbar-links a:hover {
+.topbar-links a:hover,
+.profile-exit:hover {
+  background: #52402e;
   color: var(--papiro);
-  text-decoration: underline;
 }
 
 .topbar-links a[aria-current='page'] {
   background: var(--papiro);
   color: var(--tinta);
   font-weight: 500;
+}
+
+.topbar-links a[aria-current='page']:hover {
+  background: var(--pergaminho);
 }
 
 .topbar-profile {
@@ -130,13 +151,14 @@ body {
 }
 
 .profile-exit {
-  padding-inline: 10px;
-  border: 0;
+  gap: 7px;
+  padding-inline: 11px;
+  border: 1px solid var(--tinta-suave);
+  border-radius: 8px;
   background: transparent;
   color: var(--pergaminho-suave);
   font: inherit;
   font-size: 14px;
-  text-decoration: underline;
   cursor: pointer;
 }
 
@@ -277,6 +299,10 @@ main:focus-visible {
   cursor: wait;
 }
 
+.login-action:not(:disabled):hover {
+  background: #58402a;
+}
+
 .login-layout h1 {
   margin: 0;
   font-size: 2rem;
@@ -294,6 +320,10 @@ main:focus-visible {
 }
 
 @media (max-width: 760px) {
+  html {
+    scroll-padding-block-start: 170px;
+  }
+
   .topbar-links {
     flex-basis: 100%;
   }
