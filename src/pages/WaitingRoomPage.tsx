@@ -2,13 +2,13 @@ import { isAxiosError } from 'axios'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
-import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
+import { BackToSessions } from '@/components/molecules/BackToSessions'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { WaitingRoomHeader } from '@/components/organisms/WaitingRoomHeader'
 import { env } from '@/config/env'
-import { sessionPath, waitingRoomPreviewPath } from '@/routes/dashboard'
+import { liveSessionPath, waitingRoomPreviewPath } from '@/routes/dashboard'
 import { http } from '@/services/http/cliente'
 import type { Participation } from '@/services/participations'
 import {
@@ -96,15 +96,6 @@ function ParticipationCounts({
         <strong>{rejected}</strong> {rejected === 1 ? 'recusado' : 'recusados'}
       </span>
     </div>
-  )
-}
-
-function BackToSessions() {
-  return (
-    <Link className="workflow-link" to={sessionPath}>
-      <InterfaceIcon name="back" />
-      Voltar para Sessões
-    </Link>
   )
 }
 
@@ -311,6 +302,11 @@ function WaitingRoom({ id }: { id: string }) {
             ))
           }
         >
+          {current.status === 'in_progress' && (
+            <Link className="workflow-link" to={liveSessionPath(id)}>
+              Acompanhar ao vivo
+            </Link>
+          )}
           {canConduct && current.status === 'created' && (
             <>
               <div className="t17-actions waiting-controls">

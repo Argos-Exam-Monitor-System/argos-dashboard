@@ -2,7 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createBrowserRouter, RouterProvider } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
-import { session } from '@/features/auth/session'
+import { restoreLiveReturnPath, session } from '@/features/auth/session'
 import { sessionPath } from '@/routes/dashboard'
 import { routes } from '@/routes'
 
@@ -16,6 +16,13 @@ async function startDashboard() {
 
   // O adaptador processa e remove o retorno OIDC antes de o roteador ler a URL.
   await session.initialize()
+  if (
+    session.getStatus() === 'authenticated' &&
+    window.location.pathname === sessionPath &&
+    callback.has('code')
+  ) {
+    restoreLiveReturnPath()
+  }
   window.addEventListener('pageshow', (event) => {
     // Uma página restaurada pelo histórico pode conter uma sessão já encerrada.
     if (event.persisted) window.location.reload()

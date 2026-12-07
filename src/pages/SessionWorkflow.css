@@ -48,9 +48,14 @@
   gap: 8px;
   min-height: 40px;
   padding-inline: 10px;
+  border: 0;
   border-radius: 6px;
+  background: transparent;
+  color: var(--tinta);
+  font: inherit;
   font-weight: 500;
   text-decoration: none;
+  cursor: pointer;
 }
 
 .workflow-link:hover {
