@@ -1,7 +1,10 @@
 import { useRef, useState, type ComponentProps } from 'react'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 
-type Props = Pick<ComponentProps<'input'>, 'id' | 'name' | 'aria-invalid' | 'aria-describedby'>
+type Props = Pick<
+  ComponentProps<'input'>,
+  'id' | 'name' | 'aria-invalid' | 'aria-describedby' | 'defaultValue'
+>
 
 const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
 const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' })

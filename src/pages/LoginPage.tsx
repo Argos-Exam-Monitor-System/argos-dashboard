@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import argosLogo from '@/assets/argos.svg'
 import argosLoginIcon from '@/assets/argos-login-icon.svg'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
@@ -8,7 +8,7 @@ import {
   type SessionStatus,
   useSessionStatus,
 } from '@/features/auth/session'
-import { landingPath } from '@/routes/dashboard'
+import { isLiveSessionPath, landingPath } from '@/routes/dashboard'
 
 const errors: Partial<Record<SessionStatus, string>> = {
   expired: 'Sua sessão expirou. Entre novamente para continuar.',
@@ -26,6 +26,7 @@ const retryLabels: Partial<Record<SessionStatus, string>> = {
 export function LoginPage() {
   const status = useSessionStatus()
   const claims = useSessionClaims()
+  const { state } = useLocation()
 
   if (status === 'authenticated') return <Navigate to={landingPath(claims)} replace />
 
@@ -36,6 +37,7 @@ export function LoginPage() {
   function handleAction() {
     if (status === 'unavailable') window.location.reload()
     else if (status === 'sign-out-error') void session.logout()
+    else if (isLiveSessionPath(state?.liveReturnPath)) void session.login(state.liveReturnPath)
     else void session.login()
   }
 

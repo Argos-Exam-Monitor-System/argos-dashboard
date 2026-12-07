@@ -16,6 +16,10 @@ vi.mock('@/features/auth/session', async (importOriginal) => {
   }
 })
 
+vi.mock('@/components/molecules/EvidenceImage', () => ({
+  EvidenceImage: () => <img alt="Captura de tela associada ao evento" />,
+}))
+
 function renderRoute(path: string, roles = ['professor'], sub = crypto.randomUUID()) {
   vi.mocked(useSessionClaims).mockReturnValue({
     sub,
@@ -76,7 +80,7 @@ describe('Navegação do dashboard', () => {
       expect(createdRow).toHaveTextContent('INF-3')
       first.unmount()
       const other = renderRoute('/sessoes', roles)
-      await screen.findByText('Prova 2 · Redes I')
+      await screen.findByRole('link', { name: 'Acompanhar ao vivo: Prova 2 · Redes I' })
       expect(screen.queryByText('Sessão própria de teste')).toBeNull()
       other.unmount()
       renderRoute('/sessoes', roles, first.sub)
@@ -91,6 +95,7 @@ describe('Navegação do dashboard', () => {
     '/sessoes',
     '/sessoes/espera',
     '/sessoes/ao-vivo',
+    '/sessoes/demonstracao/ao-vivo',
     '/sessoes/previa',
     '/presets',
     '/relatorios',
@@ -127,13 +132,17 @@ describe('Navegação do dashboard', () => {
   it('navega pelos atalhos com foco no conteúdo e mantém a rota antiga de prévia', async () => {
     const user = userEvent.setup()
     const { router } = renderRoute('/sessoes/previa')
-    expect(await screen.findByRole('heading', { name: 'Sessão ao vivo' })).toBeVisible()
+    expect(await screen.findByRole('heading', { name: 'Prova 2 · Redes I' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Captura de tela associada ao evento' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/sessoes/demonstracao/ao-vivo')
     await user.click(screen.getByRole('link', { name: 'Presets' }))
     expect(screen.getByRole('link', { current: 'page', name: 'Presets' })).toBeVisible()
     expect(screen.getByRole('main')).toHaveFocus()
     await user.click(screen.getByRole('link', { name: /ARGOS/ }))
     expect(router.state.location.pathname).toBe('/sessoes')
-    await screen.findByText('Prova 2 · Redes I')
+    const activeCard = await screen.findByRole('link', { name: /Acontecendo agora.*Acompanhar/ })
+    await user.click(activeCard)
+    expect(router.state.location.pathname).toBe('/sessoes/demonstracao/ao-vivo')
   })
   it('oferece o login Keycloak no acesso anônimo por URL', async () => {
     vi.mocked(useSessionStatus).mockReturnValue('anonymous')

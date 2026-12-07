@@ -1,12 +1,27 @@
 import type { KeycloakTokenParsed } from 'keycloak-js'
+import { matchPath } from 'react-router-dom'
 
 export const sessionPath = '/sessoes'
 export const deniedPath = '/acesso-negado'
 export const waitingRoomRoute = '/sessoes/:id/espera'
 export const waitingRoomPreviewPath = '/sessoes/espera'
+export const liveSessionRoute = '/sessoes/:id/ao-vivo'
+export const livePreviewPath = '/sessoes/ao-vivo'
 
 export function waitingRoomPath(id: string) {
   return `/sessoes/${encodeURIComponent(id)}/espera`
+}
+
+export function liveSessionPath(id: string) {
+  return `/sessoes/${encodeURIComponent(id)}/ao-vivo`
+}
+
+export function isLiveSessionPath(path: unknown): path is string {
+  return (
+    typeof path === 'string' &&
+    /^\/sessoes\/[^/?#\\]+\/ao-vivo$/.test(path) &&
+    Boolean(matchPath(liveSessionRoute, path))
+  )
 }
 
 export const dashboardRoutes = [
@@ -21,7 +36,8 @@ export const dashboardRoutes = [
   },
   { path: waitingRoomPreviewPath, title: 'Sala de espera' },
   { path: waitingRoomRoute, title: 'Sala de espera' },
-  { path: '/sessoes/ao-vivo', title: 'Sessão ao vivo' },
+  { path: livePreviewPath, title: 'Sessão ao vivo' },
+  { path: liveSessionRoute, title: 'Sessão ao vivo' },
   { path: '/sessoes/previa', title: 'Prévia' },
 ]
 

@@ -11,6 +11,7 @@ export interface Connection {
   id: string
   computer: { id: string; hostname: string }
   status: 'online' | 'offline' | 'closed'
+  joined_at?: string
   awaiting_authorization?: boolean
   windows_user: string
   windows_user_mismatch: boolean
