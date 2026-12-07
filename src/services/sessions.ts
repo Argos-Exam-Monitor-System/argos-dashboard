@@ -1,4 +1,5 @@
 import { http } from '@/services/http/cliente'
+import { demoSessionId } from '@/features/live/model'
 import { presetFixtures } from '@/services/presets'
 
 export const sessionsEndpoint = '/api/v1/sessions'
@@ -71,7 +72,7 @@ function ownSessions(teacher: AssessmentSession['teacher']) {
       },
       {
         ...base,
-        id: crypto.randomUUID(),
+        id: demoSessionId,
         title: 'Prova 2 · Redes I',
         class_group: 'INF-2A',
         deadline: '2026-12-03T17:00:00Z',

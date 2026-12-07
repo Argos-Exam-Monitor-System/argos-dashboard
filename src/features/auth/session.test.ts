@@ -87,10 +87,22 @@ describe('Sessão do Keycloak', () => {
     client.onTokenExpired?.()
     expect(client.updateToken).toHaveBeenCalledWith(-1)
     expect(session.getStatus()).toBe('authenticated')
+    await session.accessToken()
+    expect(client.updateToken).toHaveBeenCalledTimes(1)
 
     client.updateToken.mockRejectedValueOnce(new Error())
     client.onTokenExpired?.()
     await waitFor(() => expect(session.getStatus()).toBe('expired'))
     expect(client.clearToken).toHaveBeenCalledOnce()
+  })
+
+  it('atende renovação forçada durante uma verificação de validade', async () => {
+    const client = mockKeycloak(true)
+    const session = createSession()
+    await session.initialize()
+
+    await Promise.all([session.accessToken(), session.accessToken(-1)])
+    expect(client.updateToken).toHaveBeenNthCalledWith(1, 30)
+    expect(client.updateToken).toHaveBeenNthCalledWith(2, -1)
   })
 })
