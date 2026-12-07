@@ -2,6 +2,12 @@ import type { KeycloakTokenParsed } from 'keycloak-js'
 
 export const sessionPath = '/sessoes'
 export const deniedPath = '/acesso-negado'
+export const waitingRoomRoute = '/sessoes/:id/espera'
+export const waitingRoomPreviewPath = '/sessoes/espera'
+
+export function waitingRoomPath(id: string) {
+  return `/sessoes/${encodeURIComponent(id)}/espera`
+}
 
 export const dashboardRoutes = [
   { path: sessionPath, label: 'Sessões', title: 'Minhas sessões' },
@@ -13,7 +19,8 @@ export const dashboardRoutes = [
     title: 'Histórico institucional',
     coordinatorOnly: true,
   },
-  { path: '/sessoes/espera', title: 'Sala de espera' },
+  { path: waitingRoomPreviewPath, title: 'Sala de espera' },
+  { path: waitingRoomRoute, title: 'Sala de espera' },
   { path: '/sessoes/ao-vivo', title: 'Sessão ao vivo' },
   { path: '/sessoes/previa', title: 'Prévia' },
 ]

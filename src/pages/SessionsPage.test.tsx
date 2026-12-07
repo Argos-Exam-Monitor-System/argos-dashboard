@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { MemoryRouter } from 'react-router-dom'
 import { env } from '@/config/env'
 import { session } from '@/features/auth/session'
 import { SessionsPage } from '@/pages/SessionsPage'
@@ -11,16 +12,25 @@ import type { PageSession, SessionCreateRequest } from '@/services/sessions'
 const presets = '/api/v1/presets'
 const sessions = '/api/v1/sessions'
 const empty: PageSession = { items: [], page: 0, size: 10, total_pages: 0, total_items: 0 }
+const now = '2026-12-03T10:30'
 const deadline = '2026-12-03T14:30'
 const originalAdapter = http.defaults.adapter
 const originalMode = env.mockResources
+
+function renderSessions() {
+  return render(
+    <MemoryRouter>
+      <SessionsPage />
+    </MemoryRouter>,
+  )
+}
 function serve(handle: (config: InternalAxiosRequestConfig) => unknown) {
   const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
     expect(config.headers.get('Authorization')).toBe('Bearer token-de-teste')
     return {
       config,
       data: await handle(config),
-      status: config.method === 'post' ? 201 : 200,
+      status: config.method === 'get' ? 200 : 201,
       statusText: '',
       headers: {},
     }
@@ -35,13 +45,13 @@ function deferred<T>() {
   })
   return { promise, resolve }
 }
-async function fill(missing?: 'deadline' | 'preset_id') {
+async function fill(missing?: 'deadline' | 'preset_id', deadlineInput = deadline) {
   const user = userEvent.setup()
   await screen.findByRole('option', { name: presetFixtures[0].name })
   await user.type(screen.getByLabelText('Título da avaliação'), 'Avaliação prática')
   await user.type(screen.getByLabelText('Turma'), 'INF-3A')
   if (missing !== 'deadline')
-    fireEvent.change(screen.getByLabelText('Horário-limite'), { target: { value: deadline } })
+    fireEvent.change(screen.getByLabelText('Horário-limite'), { target: { value: deadlineInput } })
   if (missing !== 'preset_id')
     await user.selectOptions(screen.getByLabelText('Preset'), presetFixtures[0].id)
   return user
@@ -50,6 +60,7 @@ async function fill(missing?: 'deadline' | 'preset_id') {
 describe('Sessões no contrato T05', () => {
   beforeEach(() => {
     env.mockResources = false
+    vi.spyOn(Date, 'now').mockReturnValue(new Date(now).getTime())
     vi.spyOn(session, 'getAccessToken').mockReturnValue('token-de-teste')
   })
   afterEach(() => {
@@ -69,7 +80,7 @@ describe('Sessões no contrato T05', () => {
       if (reads === 2) throw Error('Falha de consulta')
       return empty
     })
-    render(<SessionsPage />)
+    renderSessions()
     expect(screen.getByText('Carregando sessões…')).toBeVisible()
     expect(screen.getByText('Carregando presets…')).toBeVisible()
     const user = await fill()
@@ -99,12 +110,28 @@ describe('Sessões no contrato T05', () => {
     ['preset_id', 'Preset', 'Selecione um preset disponível.'],
   ] as const)('CT-013 · exige %s isoladamente', async (missing, label, message) => {
     const adapter = serve((config) => (config.url === presets ? presetFixtures : empty))
-    render(<SessionsPage />)
+    renderSessions()
     const user = await fill(missing)
     await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
     expect(screen.getByLabelText(label)).toHaveAccessibleDescription(message)
     expect(screen.getByLabelText(label)).toHaveFocus()
     expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+  })
+
+  it.each([
+    ['2026-12-03T10:29', 'Informe um horário-limite futuro.'],
+    [now, 'Informe um horário-limite futuro.'],
+    ['2026-12-03T14:31', 'Informe um horário-limite de até quatro horas a partir de agora.'],
+  ])('CT-013 · rejeita o horário %s fora da janela de criação', async (value, message) => {
+    const adapter = serve((config) => (config.url === presets ? presetFixtures : empty))
+    renderSessions()
+    const user = await fill(undefined, value)
+    await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
+    const field = screen.getByLabelText('Horário-limite')
+    expect(field).toHaveAccessibleDescription(message)
+    expect(field).toHaveFocus()
+    expect(field).toHaveValue(value)
     expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
   })
 
@@ -127,7 +154,7 @@ describe('Sessões no contrato T05', () => {
         })
       return { code: 'ABC123' }
     })
-    render(<SessionsPage />)
+    renderSessions()
     const user = await fill()
     await user.type(screen.getByLabelText('Descrição (opcional)'), 'Texto opcional')
     await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
@@ -148,13 +175,46 @@ describe('Sessões no contrato T05', () => {
       if (++reads === 1) throw Error()
       return []
     })
-    render(<SessionsPage />)
+    renderSessions()
     expect(await screen.findByText('Não foi possível carregar os presets.')).toBeVisible()
     expect(screen.getByRole('button', { name: /Criar sessão/ })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
     expect(await screen.findByText('Nenhum preset disponível.')).toBeVisible()
     expect(screen.getByRole('combobox')).toBeDisabled()
     expect(screen.getByRole('button', { name: /Criar sessão/ })).toBeDisabled()
+  })
+
+  it('CT-075 · seleciona o ID da cópia e conserva o preenchimento da sessão', async () => {
+    const original = presetFixtures[0]
+    const copy = { ...original, id: 'preset-copiado', name: 'Cópia de teste' }
+    let stored = [original]
+    const adapter = serve((config) => {
+      if (config.url === presets) return stored
+      if (config.url === '/api/v1/catalog') return []
+      if (config.method === 'put') {
+        expect(config.url).toBe(`${presets}/${original.id}`)
+        stored = [original, copy]
+        return copy
+      }
+      if (config.method === 'post') return { code: 'ABC123' }
+      return empty
+    })
+    renderSessions()
+    const user = await fill()
+    await user.click(screen.getByRole('button', { name: 'Editar preset selecionado' }))
+    expect(screen.getByText(/cria uma cópia deste preset do sistema/)).toBeVisible()
+    const name = screen.getByRole('textbox', { name: 'Nome do preset' })
+    await user.clear(name)
+    await user.type(name, copy.name)
+    await user.click(screen.getByRole('button', { name: 'Salvar preset' }))
+    expect(await screen.findByText(`Cópia selecionada: ${copy.name}.`)).toBeVisible()
+    expect(screen.getByLabelText('Preset')).toHaveValue(copy.id)
+    expect(screen.getByLabelText('Horário-limite')).toHaveValue(deadline)
+    expect(screen.getByLabelText('Título da avaliação')).toHaveValue('Avaliação prática')
+    await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
+    await screen.findByText('ABC123')
+    const post = adapter.mock.calls.find(([config]) => config.method === 'post')?.[0]
+    expect(JSON.parse(post?.data).preset_id).toBe(copy.id)
   })
 
   it('navega entre páginas usando os metadados retornados pela API', async () => {
@@ -179,7 +239,7 @@ describe('Sessões no contrato T05', () => {
         ],
       }
     })
-    render(<SessionsPage />)
+    renderSessions()
     await screen.findByText('Avaliação 0')
     expect(screen.getByRole('button', { name: 'Anterior' })).toBeDisabled()
     await userEvent.click(screen.getByRole('button', { name: 'Próxima' }))

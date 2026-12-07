@@ -1,0 +1,222 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
+import { env } from '@/config/env'
+import { session } from '@/features/auth/session'
+import { WaitingRoomPage } from '@/pages/WaitingRoomPage'
+import { waitingRoomPath, waitingRoomRoute } from '@/routes/dashboard'
+import { http } from '@/services/http/cliente'
+import type { Connection } from '@/services/participations'
+import { sessionsEndpoint, type AccessCode, type AssessmentSession } from '@/services/sessions'
+
+const assessment: AssessmentSession = {
+  id: '8a9b0c1d-2e3f-4a5b-9c6d-7e8f9a0b1c2d',
+  title: 'Avaliação prática',
+  class_group: 'INF-3A',
+  created_at: '2026-12-03T13:00:00Z',
+  code_generated_at: '2026-12-03T13:00:00Z',
+  deadline: '2026-12-03T15:00:00Z',
+  status: 'created',
+  preset_id: 'preset-1',
+  blacklist_version: 1,
+  teacher: { id: 'professor-interno', name: 'Professor' },
+}
+const endpoint = `${sessionsEndpoint}/${assessment.id}`
+const originalAdapter = http.defaults.adapter
+const originalMode = env.mockResources
+const participation = {
+  id: 'participacao-1',
+  status: 'pending',
+  late_entry: true,
+  participant: { id: 'aluno-1', name: 'Aluno de teste', registration: '12345' },
+  connections: [],
+}
+const authorizePath = '/api/v1/participations/participacao-1/connections/conexao-nova/authorize'
+const originalConnection: Connection = {
+  id: 'conexao-antiga',
+  computer: { id: 'maquina-antiga', hostname: 'LAB-01' },
+  status: 'online',
+  windows_user: '12345',
+  windows_user_mismatch: false,
+  os: 'Windows 11',
+}
+const requestedConnection: Connection = {
+  ...originalConnection,
+  id: 'conexao-nova',
+  computer: { id: 'maquina-nova', hostname: 'LAB-02' },
+  awaiting_authorization: true,
+}
+
+function renderRoom({
+  owner,
+  knownCode,
+  pendingSwap = false,
+  conflict = false,
+}: {
+  owner: boolean
+  knownCode?: AccessCode
+  pendingSwap?: boolean
+  conflict?: boolean
+}) {
+  const initialCodes = knownCode ? new Map([[assessment.id, knownCode]]) : new Map()
+  let participantStatus = pendingSwap ? 'approved' : participation.status
+  let connections = pendingSwap ? [originalConnection, requestedConnection] : []
+  const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
+    let data: unknown
+    switch (config.url) {
+      case sessionsEndpoint:
+        data = { items: owner ? [assessment] : [] }
+        break
+      case endpoint:
+        data = assessment
+        break
+      case `${endpoint}/participations`:
+        data = [{ ...participation, status: participantStatus, connections }]
+        break
+      case `${endpoint}/start`:
+        data = { ...assessment, status: 'in_progress' }
+        break
+      case `${endpoint}/end`:
+        data = { ...assessment, status: 'finished', closure_type: 'teacher' }
+        break
+      case `${endpoint}/code`:
+        data = { code: 'NOV123', generated_at: '2026-12-03T13:20:00Z' }
+        break
+      case '/api/v1/participations/participacao-1/approve':
+        participantStatus = 'approved'
+        break
+      case authorizePath:
+        if (conflict)
+          throw new AxiosError('Conflito', undefined, config, undefined, {
+            config,
+            data: {},
+            status: 409,
+            statusText: 'Conflict',
+            headers: {},
+          })
+        connections = [
+          { ...originalConnection, status: 'closed' },
+          { ...requestedConnection, awaiting_authorization: false },
+        ]
+        data = connections[1]
+        break
+      default:
+        throw new Error(`Operação inesperada ${config.url}`)
+    }
+    return { config, data, status: 200, statusText: '', headers: {} }
+  })
+  http.defaults.adapter = adapter
+  render(
+    <MemoryRouter initialEntries={[waitingRoomPath(assessment.id)]}>
+      <Routes>
+        <Route element={<Outlet context={initialCodes} />}>
+          <Route path={waitingRoomRoute} element={<WaitingRoomPage />} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+  return adapter
+}
+
+describe('Sala de espera', () => {
+  beforeEach(() => {
+    env.mockResources = false
+    vi.spyOn(session, 'getAccessToken').mockReturnValue('token-de-teste')
+  })
+
+  afterEach(() => {
+    env.mockResources = originalMode
+    http.defaults.adapter = originalAdapter
+    vi.restoreAllMocks()
+  })
+
+  it('CT-016 e CT-029 · conserva o código ao iniciar e permite decidir pedido tardio', async () => {
+    const user = userEvent.setup()
+    const adapter = renderRoom({
+      owner: true,
+      knownCode: { code: 'ABC123', generated_at: assessment.code_generated_at },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Iniciar sessão com 0 alunos' }))
+    expect(await screen.findByText(/Sala de espera · Em andamento/)).toBeVisible()
+    expect(screen.getByText('ABC123')).toBeVisible()
+    expect(screen.getByText('Ingresso tardio')).toBeVisible()
+    await user.click(await screen.findByRole('button', { name: 'Aprovar Aluno de teste' }))
+    expect(await screen.findByText('Aprovada')).toBeVisible()
+    expect(adapter.mock.calls.map(([config]) => config.url)).not.toContain(`${endpoint}/code`)
+  })
+
+  it('CT-016 · gera novo código somente após confirmar a invalidação', async () => {
+    const user = userEvent.setup()
+    const adapter = renderRoom({ owner: true })
+    await user.click(await screen.findByRole('button', { name: 'Gerar novo código' }))
+    expect(screen.getByText(/invalida o anterior/)).toBeVisible()
+    expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Confirmar novo código' }))
+    expect(await screen.findByText('NOV123')).toBeVisible()
+  })
+
+  it('CT-092 · mantém a sessão alheia em consulta', async () => {
+    renderRoom({ owner: false })
+    expect(await screen.findByText('Aluno de teste')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Iniciar sessão/ })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Cancelar sessão' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Gerar novo código' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Aprovar Aluno de teste' })).toBeNull()
+  })
+
+  it('CT-032 · autoriza apenas a nova conexão e recarrega a mesma participação', async () => {
+    const user = userEvent.setup()
+    const adapter = renderRoom({ owner: true, pendingSwap: true })
+    const authorize = await screen.findByRole('button', { name: 'Autorizar troca para LAB-02' })
+    expect(screen.getByText('Aguardando autorização')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Autorizar troca para LAB-01' })).toBeNull()
+    await user.dblClick(authorize)
+    expect(await screen.findByText('Troca de computador autorizada.')).toBeVisible()
+    expect(await screen.findByText('Conexão encerrada')).toBeVisible()
+    expect(screen.getByText('Aluno de teste')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Autorizar troca/ })).toBeNull()
+    expect(
+      adapter.mock.calls.filter(
+        ([config]) => config.url === authorizePath && config.method === 'post',
+      ),
+    ).toHaveLength(1)
+  })
+
+  it('CT-092 · permite consultar a troca pendente sem ação para quem não é dono', async () => {
+    renderRoom({ owner: false, pendingSwap: true })
+    expect(await screen.findByText('Aguardando autorização')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Autorizar troca/ })).toBeNull()
+  })
+
+  it('oferece atualização da sala quando uma autorização recebe 409', async () => {
+    const user = userEvent.setup()
+    renderRoom({ owner: true, pendingSwap: true, conflict: true })
+    await user.click(await screen.findByRole('button', { name: 'Autorizar troca para LAB-02' }))
+    expect(await screen.findByText(/O estado mudou/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Atualizar sala' }))
+    expect(await screen.findByText('Aguardando autorização')).toBeVisible()
+    expect(screen.queryByText(/O estado mudou/)).toBeNull()
+  })
+
+  it('cancela após confirmação e retira o código da sala finalizada', async () => {
+    const user = userEvent.setup()
+    const adapter = renderRoom({
+      owner: true,
+      knownCode: { code: 'ABC123', generated_at: assessment.code_generated_at },
+    })
+    await user.click(await screen.findByRole('button', { name: 'Cancelar sessão' }))
+    expect(screen.getByText(/invalida o código de ingresso/)).toBeVisible()
+    expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+    await user.click(screen.getByRole('button', { name: 'Manter sessão' }))
+    expect(screen.getByText('ABC123')).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Cancelar sessão' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar cancelamento' }))
+    expect(await screen.findByText('Sessão cancelada.')).toBeVisible()
+    expect(screen.getByText(/Sala de espera · Finalizada/)).toBeVisible()
+    expect(screen.queryByText('ABC123')).toBeNull()
+    expect(adapter.mock.calls.filter(([config]) => config.url === `${endpoint}/end`)).toHaveLength(
+      1,
+    )
+  })
+})

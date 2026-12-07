@@ -1,4 +1,5 @@
 import { Avatar } from '@/components/atoms/Avatar'
+import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { session, useSessionClaims } from '@/features/auth/session'
 
 export function TopBarProfile() {
@@ -24,6 +25,7 @@ export function TopBarProfile() {
       </span>
       <Avatar initials={initials} />
       <button className="profile-exit" type="button" onClick={() => void session.logout()}>
+        <InterfaceIcon name="exit" />
         Sair
       </button>
     </div>

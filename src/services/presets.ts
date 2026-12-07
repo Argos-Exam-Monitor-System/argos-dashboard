@@ -1,3 +1,38 @@
+import { http } from '@/services/http/cliente'
+
+export const presetsEndpoint = '/api/v1/presets'
+
+export interface CatalogItemRef {
+  id: string
+  name: string
+  category: 'program' | 'site' | 'extension' | 'general_signal'
+}
+
+export const recognitionLabels = {
+  process_names: 'Processos',
+  original_names: 'Nomes originais',
+  signers: 'Assinantes digitais',
+  command_line_contains: 'Trechos da linha de comando',
+  window_titles: 'Títulos de janela',
+  domains: 'Domínios',
+  urls: 'URLs',
+  extension_ids: 'IDs de extensão',
+}
+
+export interface CatalogItem extends CatalogItemRef {
+  rules: Partial<Record<keyof typeof recognitionLabels, string[]>>
+}
+
+export interface FreeItem {
+  type: 'program' | 'domain_url'
+  value: string
+}
+
+export interface PresetRequest {
+  name: string
+  items: ({ catalog_item_id: string } | { free_item: FreeItem })[]
+}
+
 export interface Preset {
   id: string
   name: string
@@ -8,13 +43,20 @@ export interface Preset {
   origin_preset_id?: string
   items: {
     id: string
-    catalog_item?: {
-      id: string
-      name: string
-      category: 'program' | 'site' | 'extension' | 'general_signal'
-    }
-    free_item?: { type: 'program' | 'domain_url'; value: string }
+    catalog_item?: CatalogItemRef
+    free_item?: FreeItem
   }[]
+}
+
+export async function loadCatalog(signal: AbortSignal) {
+  return (await http.get<CatalogItem[]>('/api/v1/catalog', { signal })).data
+}
+
+export async function savePreset(request: PresetRequest, original?: Preset) {
+  const response = original
+    ? await http.put<Preset>(`${presetsEndpoint}/${original.id}`, request)
+    : await http.post<Preset>(presetsEndpoint, request)
+  return { preset: response.data, copied: Boolean(original) && response.status === 201 }
 }
 
 export const presetFixtures: Preset[] = [
