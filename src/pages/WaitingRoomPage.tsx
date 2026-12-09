@@ -3,13 +3,12 @@ import { useCallback, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
-import { SessionLink } from '@/components/molecules/SessionLink'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { WaitingRoomHeader } from '@/components/organisms/WaitingRoomHeader'
 import { env } from '@/config/env'
-import { waitingRoomPreviewPath } from '@/routes/dashboard'
+import { liveSessionPath, waitingRoomPreviewPath } from '@/routes/dashboard'
 import { http } from '@/services/http/cliente'
 import {
   authorizeConnection,
@@ -326,14 +325,18 @@ function WaitingRoom({ id }: { id: string }) {
           }
         >
           {current.status === 'in_progress' && (
-            <SessionLink id={id} destination="live" label="Acompanhar ao vivo" />
+            <div className="t17-actions waiting-controls">
+              <Link className="login-action waiting-primary icon-action" to={liveSessionPath(id)}>
+                Acompanhar ao vivo
+              </Link>
+            </div>
           )}
           {canConduct && current.status === 'created' && (
             <>
               <div className="t17-actions waiting-controls">
                 <button
                   type="button"
-                  className="login-action waiting-start"
+                  className="login-action waiting-primary"
                   disabled={busy || confirmCancellation}
                   onClick={() => void act({ name: 'start' })}
                 >

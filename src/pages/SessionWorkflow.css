@@ -177,7 +177,7 @@
   font-size: 14px;
 }
 
-.sessions-content a {
+.sessions-content a:not(.session-live-link) {
   color: var(--tinta);
   text-underline-offset: 0.17em;
 }
@@ -347,14 +347,15 @@
   margin-top: 22px;
 }
 
-.login-action.waiting-start {
+.login-action.waiting-primary {
   min-height: 50px;
   background: var(--papiro);
   color: var(--tinta);
   font-weight: 600;
+  text-decoration: none;
 }
 
-.login-action.waiting-start:not(:disabled):hover {
+.login-action.waiting-primary:not(:disabled):hover {
   background: var(--pergaminho);
   color: var(--tinta);
 }
