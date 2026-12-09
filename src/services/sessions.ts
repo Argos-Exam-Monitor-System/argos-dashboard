@@ -1,8 +1,19 @@
 import { http } from '@/services/http/cliente'
+import { env } from '@/config/env'
 import { demoSessionId } from '@/features/live/model'
 import { presetFixtures } from '@/services/presets'
+import type { Participation } from '@/services/participations'
 
 export const sessionsEndpoint = '/api/v1/sessions'
+
+export async function getSessionDetails(id: string, signal: AbortSignal) {
+  const endpoint = `${sessionsEndpoint}/${encodeURIComponent(id)}`
+  const [{ data: assessment }, { data: participations }] = await Promise.all([
+    http.get<AssessmentSession>(endpoint, { signal }),
+    http.get<Participation[]>(`${endpoint}/participations`, { signal }),
+  ])
+  return { assessment, participations }
+}
 
 export interface SessionCreateRequest {
   title: string
@@ -41,6 +52,61 @@ export interface PageSession {
   total_pages: number
 }
 
+export interface SessionFilters {
+  teacher_id?: string
+  class_group?: string
+  from?: string
+  to?: string
+  status?: AssessmentSession['status']
+}
+
+export async function listSessions(
+  teacher: AssessmentSession['teacher'],
+  institutional: boolean,
+  filters: SessionFilters,
+  page: number,
+  size: number,
+  signal: AbortSignal,
+): Promise<PageSession> {
+  if (!env.mockResources) {
+    const path = institutional ? '/api/v1/coordination/sessions' : sessionsEndpoint
+    return (await http.get<PageSession>(path, { params: { ...filters, page, size }, signal })).data
+  }
+  const items = (
+    institutional ? [...ownSessions(teacher), ...ownSessions(demoTeacher)] : ownSessions(teacher)
+  )
+    .filter(
+      (item) =>
+        (!filters.teacher_id || item.teacher.id === filters.teacher_id) &&
+        (!filters.class_group ||
+          item.class_group.trim().toLowerCase() === filters.class_group.trim().toLowerCase()) &&
+        (!filters.from || Date.parse(item.created_at) >= Date.parse(filters.from)) &&
+        (!filters.to || Date.parse(item.created_at) < Date.parse(filters.to)) &&
+        (!filters.status || item.status === filters.status),
+    )
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id))
+  return {
+    items: items.slice(page * size, (page + 1) * size),
+    page,
+    size,
+    total_items: items.length,
+    total_pages: Math.ceil(items.length / size),
+  }
+}
+
+const demoTeacher = { id: 'd0000000-0000-4000-8000-000000000001', name: 'Docente de demonstração' }
+
+export function findMockSession(
+  id: string,
+  teacher: AssessmentSession['teacher'],
+  institutional: boolean,
+) {
+  return (
+    ownSessions(teacher).find((item) => item.id === id) ??
+    (institutional ? ownSessions(demoTeacher).find((item) => item.id === id) : undefined)
+  )
+}
+
 export async function getOwnTeacherId(signal: AbortSignal) {
   const { data } = await http.get<PageSession>(sessionsEndpoint, {
     params: { page: 0, size: 1 },
@@ -72,7 +138,7 @@ function ownSessions(teacher: AssessmentSession['teacher']) {
       },
       {
         ...base,
-        id: demoSessionId,
+        id: teacher.id === demoTeacher.id ? 'd0000000-0000-4000-8000-000000000002' : demoSessionId,
         title: 'Prova 2 · Redes I',
         class_group: 'INF-2A',
         deadline: '2026-12-03T17:00:00Z',

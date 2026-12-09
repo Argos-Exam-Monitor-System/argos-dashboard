@@ -1,11 +1,14 @@
 ﻿import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
+import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
 import { DeadlineField } from '@/components/molecules/DeadlineField'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
+import { SessionLink } from '@/components/molecules/SessionLink'
 import { LiveActivity } from '@/components/organisms/LiveActivity'
+import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { env } from '@/config/env'
 import { useSessionClaims } from '@/features/auth/session'
 import { apiLiveSource, sessionUuid } from '@/features/live/api'
@@ -25,8 +28,11 @@ import {
 } from '@/features/live/model'
 import { watchLive, type ConnectionState } from '@/features/live/watch'
 import { waitingRoomPath } from '@/routes/dashboard'
-import type { AccessCode } from '@/services/sessions'
+import { authorizeConnection, pendingSwitch, switchErrors } from '@/services/participations'
+import { findMockSession, type AccessCode, type AssessmentSession } from '@/services/sessions'
+import { useDashboardIdentity, useSessionAccess } from '@/services/useSessionAccess'
 import './LiveSessionPage.css'
+import './SessionHeading.css'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const time = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
@@ -40,8 +46,10 @@ const successes = {
   code: 'Novo código de ingresso gerado.',
   deadline: 'Horário-limite atualizado.',
   end: 'Sessão encerrada.',
+  authorize: 'Troca de computador autorizada.',
 }
 const roleNone: string[] = []
+type LiveAction = Action | { kind: 'authorize'; participationId: string; connectionId: string }
 
 function localDeadline(deadline: string) {
   const date = new Date(deadline)
@@ -51,8 +59,13 @@ function localDeadline(deadline: string) {
 export function LiveSessionPage() {
   const { id } = useParams()
   const roles = useSessionClaims()?.realm_access?.roles ?? roleNone
+  const { teacher, coordinator } = useDashboardIdentity()
   const mock = env.mockResources
-  if (!id || (mock ? id !== demoSessionId : !sessionUuid.test(id))) {
+  const preview = mock && id ? findMockSession(id, teacher, coordinator) : undefined
+  if (
+    !id ||
+    (mock ? id !== demoSessionId && preview?.status !== 'in_progress' : !sessionUuid.test(id))
+  ) {
     return (
       <>
         <PageHeading title="Sessão ao vivo" />
@@ -63,21 +76,45 @@ export function LiveSessionPage() {
       </>
     )
   }
-  return <LiveSession key={id} id={id} roles={roles} mock={mock} />
+  return <LiveSession key={id} id={id} roles={roles} mock={mock} preview={preview} />
 }
 
-function LiveSession({ id, roles, mock }: { id: string; roles: string[]; mock: boolean }) {
+function LiveSession({
+  id,
+  roles,
+  mock,
+  preview,
+}: {
+  id: string
+  roles: string[]
+  mock: boolean
+  preview?: AssessmentSession
+}) {
   const [server] = useState(() => (mock ? makeMockServer() : undefined))
   const [demoRole, setDemoRole] = useState('authenticated')
   const coordinator = roles.includes('coordenador') || demoRole === 'coordinator'
-  const owner = demoRole !== 'other'
-  const source = useMemo(
-    () =>
-      server
-        ? server.source(coordinator ? ['coordenador'] : ['professor'], owner)
-        : apiLiveSource(id),
-    [server, coordinator, owner, id],
-  )
+  const owner = demoRole !== 'other' && id === demoSessionId
+  const source = useMemo(() => {
+    if (!server) return apiLiveSource(id)
+    const fixture = server.source(coordinator ? ['coordenador'] : ['professor'], owner)
+    if (!preview || id === demoSessionId) return fixture
+    return {
+      ...fixture,
+      async load(signal: AbortSignal) {
+        const data = await fixture.load(signal)
+        return {
+          ...data,
+          session: {
+            ...data.session,
+            id,
+            title: preview.title,
+            class_group: preview.class_group,
+            teacher: preview.teacher,
+          },
+        }
+      },
+    }
+  }, [server, coordinator, owner, id, preview])
 
   return (
     <>
@@ -109,7 +146,7 @@ function LiveSession({ id, roles, mock }: { id: string; roles: string[]; mock: b
         key={demoRole}
         id={id}
         source={source}
-        conductor={canConduct(coordinator ? ['coordenador'] : roles, owner)}
+        mockConductor={mock ? canConduct(coordinator ? ['coordenador'] : roles, owner) : undefined}
         demoCode={server?.code()}
       />
     </>
@@ -119,12 +156,12 @@ function LiveSession({ id, roles, mock }: { id: string; roles: string[]; mock: b
 function LiveContent({
   id,
   source,
-  conductor,
+  mockConductor,
   demoCode,
 }: {
   id: string
   source: LiveSource
-  conductor: boolean
+  mockConductor?: boolean
   demoCode?: AccessCode
 }) {
   const codes = useOutletContext<Map<string, AccessCode> | null>()
@@ -188,23 +225,43 @@ function LiveContent({
 
   useEffect(
     () => () => {
-      if (audio.current) void audio.current.close()
+      const context = audio.current
+      audio.current = null
+      if (context) void context.close()
     },
     [],
   )
 
-  async function enableAudio() {
+  async function toggleAudio() {
+    if (audio.current) {
+      const context = audio.current
+      audio.current = null
+      setAudible(false)
+      void context.close().catch(() => undefined)
+      return
+    }
+    let context: AudioContext | undefined
     try {
-      audio.current ??= new AudioContext()
-      await audio.current.resume()
-      setAudible(audio.current.state === 'running')
+      context = new AudioContext()
+      audio.current = context
+      await context.resume()
+      if (audio.current !== context) return
+      if (context.state !== 'running') throw new Error()
+      setAudible(true)
     } catch {
-      setFailure('O navegador não permitiu habilitar o som.')
+      if (context && audio.current !== context) return
+      audio.current = null
+      if (context) void context.close().catch(() => undefined)
+      if (!lifetime.current?.signal.aborted) setFailure('O navegador não permitiu habilitar o som.')
     }
   }
 
   const snapshot = view?.snapshot
   const assessment = snapshot?.session
+  const access = useSessionAccess(assessment)
+  const conductor = mockConductor ?? access.owns
+  const canReview = conductor
+  const canAuthorize = mockConductor === undefined && conductor
   const running = assessment?.status === 'in_progress'
   const visibleCode =
     conductor &&
@@ -214,7 +271,7 @@ function LiveContent({
       ? code.code
       : undefined
 
-  async function act(action: Action) {
+  async function act(action: LiveAction) {
     const signal = lifetime.current?.signal
     if (
       !signal ||
@@ -222,7 +279,14 @@ function LiveContent({
       !conductor ||
       actionPending.current ||
       !assessment ||
-      (action.kind !== 'review' && !running)
+      (action.kind !== 'review' && !running) ||
+      (action.kind === 'review' && !canReview) ||
+      (action.kind === 'authorize' &&
+        (!canAuthorize ||
+          !snapshot?.participations.some(
+            (item) =>
+              item.id === action.participationId && pendingSwitch(item, action.connectionId),
+          )))
     )
       return
 
@@ -231,6 +295,14 @@ function LiveContent({
     setSuccess('')
     setFailure('')
     try {
+      if (action.kind === 'authorize') {
+        await authorizeConnection(action.participationId, action.connectionId, signal)
+        if (signal.aborted) return
+        setView(undefined)
+        setRetry((value) => value + 1)
+        setSuccess(successes.authorize)
+        return
+      }
       const result = await source.action(action, signal)
       if (signal.aborted) return
       if ('code' in result) {
@@ -246,7 +318,15 @@ function LiveContent({
       setConfirmation(undefined)
       setSuccess(successes[action.kind])
     } catch (error) {
-      if (!signal.aborted) setFailure(actionError(error) ?? 'Não foi possível concluir a operação.')
+      if (signal.aborted) return
+      const status = errorStatus(error)
+      if (action.kind === 'authorize' && status !== undefined && switchErrors[status]) {
+        setFailure(switchErrors[status])
+        if (status === 404 || status === 409) {
+          setView(undefined)
+          setRetry((value) => value + 1)
+        }
+      } else setFailure(actionError(error) ?? 'Não foi possível concluir a operação.')
     } finally {
       actionPending.current = false
       if (!signal.aborted) setBusy(false)
@@ -307,6 +387,9 @@ function LiveContent({
   ).length
   const pending = snapshot.events.filter((event) => event.evidence?.status === 'pending').length
   const controlsDisabled = busy || connection.state !== 'live'
+  const switches = snapshot.participations.filter((item) =>
+    item.connections.some((connection) => pendingSwitch(item, connection.id)),
+  )
 
   return (
     <>
@@ -315,8 +398,8 @@ function LiveContent({
         <div className="container">
           <div className="live-header-row">
             <div>
-              <div className="live-caption">
-                <span className="live-caption-status">
+              <div className="session-heading-caption">
+                <span className="session-heading-status">
                   {running && <span className="live-dot" data-alert="true" />}
                   {labels[assessment.status]}
                 </span>
@@ -329,8 +412,8 @@ function LiveContent({
                   </span>
                 )}
               </div>
-              <h1>{assessment.title}</h1>
-              <dl className="live-session-meta">
+              <h1 className="session-heading-title">{assessment.title}</h1>
+              <dl className="session-heading-meta">
                 <div>
                   <dt>Turma</dt>
                   <dd>{assessment.class_group}</dd>
@@ -398,6 +481,9 @@ function LiveContent({
       <div className="container live-body">
         <div className="live-toolbar">
           <BackToSessions />
+          {assessment.status === 'finished' && (
+            <SessionLink id={id} destination="history" label="Consultar histórico" />
+          )}
           {assessment.status === 'created' && (
             <Link className="workflow-link" to={waitingRoomPath(id)}>
               Abrir sala de espera
@@ -424,25 +510,36 @@ function LiveContent({
                 </button>
               </div>
             )}
-            <button
-              className="t17-secondary live-audio-control"
-              type="button"
-              disabled={audible}
-              onClick={() => void enableAudio()}
-            >
-              {audible ? 'Som habilitado' : 'Habilitar som dos alertas'}
-            </button>
+            {running && (
+              <button
+                type="button"
+                className="t17-secondary icon-action live-audio-control"
+                onClick={() => void toggleAudio()}
+              >
+                <InterfaceIcon name={audible ? 'volume' : 'mute'} />
+                {audible ? 'Desabilitar som dos alertas' : 'Habilitar som dos alertas'}
+              </button>
+            )}
           </div>
         </div>
-        <p role="status" className="live-status">
-          {connection.state === 'retrying'
-            ? 'Conexão perdida. Reconectando e atualizando o estado da sessão…'
-            : connection.state === 'connecting'
-              ? 'Conectando ao acompanhamento ao vivo…'
-              : 'Acompanhamento conectado.'}
-        </p>
         {success && <p role="status">{success}</p>}
         {failure && <p role="alert">{failure}</p>}
+        {running && switches.length > 0 && (
+          <section className="live-confirm" aria-label="Pedidos de troca de computador">
+            <h2>Trocas de computador</h2>
+            <ParticipationList
+              participations={switches}
+              canDecide={false}
+              busy={controlsDisabled}
+              onAuthorize={
+                canAuthorize
+                  ? (participationId, connectionId) =>
+                      void act({ kind: 'authorize', participationId, connectionId })
+                  : undefined
+              }
+            />
+          </section>
+        )}
         {confirmation && running && conductor && (
           <section className="live-confirm" aria-label="Confirmar ação">
             {confirmation === 'deadline' ? (
@@ -493,10 +590,36 @@ function LiveContent({
           source={source}
           now={now}
           recent={recent}
-          canReview={conductor}
+          canReview={canReview}
           busy={controlsDisabled}
           review={(eventId) => void act({ kind: 'review', eventId })}
         />
+        {running && (
+          <details className="live-connection">
+            <summary>
+              <span>Acompanhamento ao vivo</span>
+              <span
+                className="live-connection-state"
+                data-connected={connection.state === 'live'}
+                role="status"
+              >
+                {connection.state === 'live'
+                  ? 'Conectado'
+                  : connection.state === 'retrying'
+                    ? 'Reconectando'
+                    : 'Conectando'}
+              </span>
+              <InterfaceIcon name="down" />
+            </summary>
+            <p>
+              {connection.state === 'live'
+                ? 'Os eventos da sessão são atualizados em tempo real.'
+                : connection.state === 'retrying'
+                  ? 'A conexão foi interrompida. Estamos reconectando e atualizando o estado da sessão.'
+                  : 'Aguardando a conexão para receber os eventos da sessão.'}
+            </p>
+          </details>
+        )}
       </div>
     </>
   )

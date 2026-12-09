@@ -23,6 +23,8 @@ Reaproveitar a sessão Keycloak, `RequireSession`, `MainLayout` e `TopBar`. Ler 
 
 **Coordenação e auditoria.** Na T09, o atalho exclusivo leva à rota de Coordenação existente, com o estado informativo atual enquanto a tela estiver em preparação. A consulta institucional e a trilha de auditoria serão entregues na [T30](https://github.com/Argos-Exam-Monitor-System/argos-dashboard/issues/14), com os dados de auditoria da [T52](https://github.com/Argos-Exam-Monitor-System/argos-backend/issues/27). Segundo o RF-49 e as RN-11 e RN-12, o coordenador consulta sessões próprias e alheias na área institucional. As sessões alheias ficam em modo consulta, sem ações de condução ou edição do histórico. A solicitação de relatórios de outras sessões segue os RF-45 e RF-46. A trilha fica em Coordenação.
 
+Participantes e contas sem papel autorizado são direcionados a `/acesso-negado` após o login ou ao tentar abrir uma rota do painel. A tela usa a marca ARGOS fora do layout do painel, explica quais perfis têm acesso, orienta o participante a usar o aplicativo no computador do laboratório e oferece o botão **Sair** pelo fluxo de encerramento da sessão do Keycloak.
+
 ## Lista de sessões
 
 Em `/sessoes`, seguir a estrutura de **Minhas sessões** e **Nova sessão** do protótipo vigente. Mostrar as sessões retornadas para a pessoa autenticada. Exibir título, turma, horário-limite em formato local e estado em português para `created`, `in_progress` e `finished`.
@@ -62,7 +64,7 @@ Centralizar a chave mock/API em `config/env.ts` e documentar a variável no `.en
 - [x] Professor entra pelo fluxo existente, vê o menu do seu papel e consulta suas sessões. A lista e o seletor apresentam carregamento, vazio, erro e nova tentativa quando aplicável.
 - [x] **CT-012**. Com dados válidos, o formulário cria uma sessão no estado `created`, confirma a criação e atualiza a lista. O envio duplicado fica bloqueado.
 - [x] **CT-013**. Testar separadamente a ausência de horário-limite e a de preset. Em cada caso, mostrar erro e impedir o POST.
-- [x] **CT-091**. Participante autenticado vê **Acesso negado**, inclusive ao abrir URL direta, sem chamadas de professor. Na validação integrada, comprovar também o `403` da API com token de participante.
+- [x] **CT-091**. Participante autenticado vê a tela independente de **Acesso negado**, inclusive ao abrir URL direta. O painel não exibe navegação ou dados de perfil nem consulta recursos de professor. **Sair** é acessível por teclado. Na validação integrada, comprovar também o `403` da API com token de participante.
 - [x] O coordenador abre `/sessoes`, vê os quatro atalhos uma vez e lista e cria sessões próprias. Testar com `coordenador` sozinho e com `professor` e `coordenador` juntos.
 - [x] Só o coordenador tem o atalho Coordenação e acesso a `/coordenacao` por URL. O professor e o participante recebem **Acesso negado** nessa rota.
 - [ ] Os casos da issue estão cobertos com Vitest e Testing Library. `npm run build`, `npm run lint`, `npm run format:check` e `npm test` passam. O PR foi revisado e integrado em `develop` com CI verde.

@@ -1,4 +1,5 @@
 import { ConnectionDetails } from '@/components/molecules/ConnectionDetails'
+import { currentConnection } from '@/features/live/model'
 import type { Participation } from '@/services/participations'
 
 const statusLabels = {
@@ -45,9 +46,10 @@ export function ParticipationList({
                 <ConnectionDetails
                   key={connection.id}
                   connection={connection}
+                  currentHostname={currentConnection(entry)?.computer.hostname}
                   busy={busy}
                   onAuthorize={
-                    canDecide && entry.status === 'approved' && onAuthorize
+                    entry.status === 'approved' && onAuthorize
                       ? () => onAuthorize(entry.id, connection.id)
                       : undefined
                   }

@@ -17,6 +17,10 @@ usar o access token nas chamadas autorizadas à API Spring.
 - Aguardar a verificação da sessão antes de renderizar as rotas internas. Se
   alguém abrir uma rota protegida sem sessão válida, redirecionar para `/login`.
   Se já estiver autenticado e abrir `/login`, redirecionar para `/sessoes`.
+- Verificar a sessão SSO na janela principal com `check-sso`. O Keycloak usa
+  `prompt=none` e retorna para `/sessoes`, a URL já cadastrada. Antes de montar o
+  roteador, restaurar o endereço aberto na aba, com parâmetros e fragmento.
+  Usar o armazenamento da aba para o endereço de retorno e manter os tokens em memória.
 - Trocar a navegação provisória de **Sair** pelo logout do Keycloak. Encerrar a
   sessão local e retornar a `/login`.
 - Tentar renovar o token quando necessário. Se a renovação falhar, limpar a
@@ -54,7 +58,9 @@ Validar a chamada contra o endpoint real para concluir a issue #2.
 
 - [ ] Sem sessão, abrir `/sessoes` diretamente leva a `/login`.
 - [ ] Entrar como `aplicador-teste` no Keycloak leva a `/sessoes`.
-- [ ] Recarregar `/sessoes` com uma sessão válida mantém o acesso.
+- [ ] Recarregar uma rota direta com sessão válida mantém o acesso e preserva
+      seu endereço completo. A verificação sem sessão volta ao fluxo de login
+      do dashboard.
 - [ ] Clicar em **Sair** retorna a `/login`. Abrir `/sessoes` em seguida exige
       novo login.
 - [ ] Se a sessão expirar e a renovação falhar, o usuário volta a `/login` e

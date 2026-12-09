@@ -16,9 +16,15 @@ const eventNames: Record<string, string> = {
   window_focus_changed: 'Troca de janela',
   connection_lost: 'Conexão perdida',
   participant_left: 'Saída voluntária',
+  participant_disconnected: 'Participante desconectado',
+  participant_reconnected: 'Participante reconectado',
+  windows_user_mismatch: 'Conta Windows divergente',
+  hmac_key_reissued: 'Chave de integridade emitida',
   sequence_gap: 'Lacuna na sequência',
   simultaneous_connection: 'Conexão simultânea',
+  computer_switch_authorized: 'Troca de computador autorizada',
   evidence_inconsistent: 'Inconsistência na evidência',
+  evidence_event_missing: 'Evento da evidência ausente',
 }
 
 const filters = [
