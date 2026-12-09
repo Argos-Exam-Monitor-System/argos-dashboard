@@ -40,6 +40,7 @@
 
 .live-toolbar {
   justify-content: space-between;
+  margin-block-end: 16px;
 }
 
 .live-controls,
