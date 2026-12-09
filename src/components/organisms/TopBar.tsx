@@ -2,7 +2,13 @@ import { Link, NavLink } from 'react-router-dom'
 import argosLogo from '@/assets/argos.svg'
 import { TopBarProfile } from '@/components/molecules/TopBarProfile'
 import { useSessionClaims } from '@/features/auth/session'
-import { canAccess, dashboardRoutes, landingPath, sessionPath } from '@/routes/dashboard'
+import {
+  canAccess,
+  coordinationPath,
+  dashboardRoutes,
+  landingPath,
+  sessionPath,
+} from '@/routes/dashboard'
 
 export function TopBar() {
   const claims = useSessionClaims()
@@ -17,7 +23,7 @@ export function TopBar() {
         </Link>
         <div className="topbar-links">
           {links.map(({ path, label }) => (
-            <NavLink key={path} to={path} end={path !== sessionPath}>
+            <NavLink key={path} to={path} end={path !== sessionPath && path !== coordinationPath}>
               {label}
             </NavLink>
           ))}

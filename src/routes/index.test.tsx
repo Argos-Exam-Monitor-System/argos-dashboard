@@ -316,6 +316,14 @@ describe('T30 em modo API com transporte simulado', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('solicita e acompanha o PDF diretamente no Histórico', async () => {
+    renderRoute(`/sessoes/${finishedId}/historico`, ['coordenador'])
+    const reports = await screen.findByRole('region', { name: 'Pedidos de relatório' })
+    await userEvent.click(await within(reports).findByRole('button', { name: 'Gerar relatório' }))
+    expect(await within(reports).findByText('Pendente')).toBeVisible()
+    expect(calls.filter(({ method }) => method === 'post')).toHaveLength(1)
+  })
+
   it('CT-069 · trata 403 em Histórico e não inicia a consulta de relatórios', async () => {
     allowSession = false
     renderRoute(`/sessoes/${finishedId}/historico`)
@@ -326,23 +334,33 @@ describe('T30 em modo API com transporte simulado', () => {
 
   it('CT-085 · coordenador solicita relatório de uma sessão alheia', async () => {
     renderRoute(`/relatorios?sessao=${finishedId}`, ['coordenador'])
-    await userEvent.click(await screen.findByRole('button', { name: 'Solicitar PDF' }))
+    const header = await screen.findByRole('heading', { name: historicalSession.title, level: 1 })
+    const generate = await screen.findByRole('button', { name: 'Gerar relatório' })
+    const sessionHeading = header.closest('header')!
+    expect(sessionHeading).toContainElement(generate)
+    expect(within(sessionHeading).getByText(/Sessão finalizada às/)).toBeVisible()
+    expect(within(sessionHeading).getByText('Participantes').parentElement).toHaveTextContent('1')
+    expect(within(sessionHeading).getByText('Turma').parentElement).toHaveTextContent('INF-TESTE')
+    expect(
+      within(sessionHeading).getByText('Professor responsável').parentElement,
+    ).toHaveTextContent(historicalSession.teacher.name)
+    await userEvent.click(generate)
     expect(await screen.findByText('Pendente')).toBeVisible()
     const post = calls.find(({ method }) => method === 'post')
     expect(post?.url).toBe(`/api/v1/sessions/${finishedId}/reports`)
     expect(JSON.parse(post?.data)).toEqual({ type: 'general' })
   })
 
-  it('envia os filtros server-side para Coordenação e Auditoria e exibe campos ausentes', async () => {
+  it('mantém os filtros avançados de Coordenação recolhidos e os aplica no servidor', async () => {
     const user = userEvent.setup()
     renderRoute('/coordenacao', ['coordenador'])
     await screen.findByText(historicalSession.title)
-    expect(await screen.findByText('report.requested')).toBeVisible()
-    expect(screen.getByText('Não informado')).toBeVisible()
-    await user.selectOptions(screen.getByLabelText(/Professor encontrado/), teacherId)
+    expect(screen.getByLabelText('Estado')).not.toBeVisible()
+    await user.selectOptions(screen.getByLabelText('Professor'), teacherId)
+    await user.click(screen.getByText('Mais filtros'))
     await user.type(screen.getByLabelText('Turma'), 'INF-TESTE')
     await user.selectOptions(screen.getByLabelText('Estado'), 'finished')
-    await user.click(screen.getByRole('button', { name: 'Filtrar sessões' }))
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
     await waitFor(() =>
       expect(
         calls.some(
@@ -355,6 +373,18 @@ describe('T30 em modo API com transporte simulado', () => {
         ),
       ).toBe(true),
     )
+  })
+
+  it('mostra quatro registros recentes e abre a trilha completa com filtros', async () => {
+    const user = userEvent.setup()
+    const { router } = renderRoute('/coordenacao', ['coordenador'])
+    expect(await screen.findByText('Relatório solicitado')).toBeVisible()
+    expect(calls.some(({ url, params }) => url === '/api/v1/audit' && params.size === 4)).toBe(true)
+    expect(screen.queryByLabelText('ID da sessão')).toBeNull()
+    await user.click(screen.getByRole('link', { name: 'Ver trilha de auditoria completa' }))
+    expect(router.state.location.pathname).toBe('/coordenacao/auditoria')
+    expect(await screen.findByRole('heading', { name: 'Trilha de auditoria' })).toBeVisible()
+    expect(await screen.findByText('Não informado')).toBeVisible()
     await user.type(screen.getByLabelText('ID da sessão'), finishedId)
     await user.type(screen.getByLabelText('Ação'), 'report.requested')
     await user.click(screen.getByRole('button', { name: 'Filtrar auditoria' }))
@@ -369,5 +399,13 @@ describe('T30 em modo API com transporte simulado', () => {
         ),
       ).toBe(true),
     )
+    await user.click(screen.getByRole('link', { name: 'Voltar para Coordenação' }))
+    expect(await screen.findByRole('heading', { name: 'Histórico institucional' })).toBeVisible()
+  })
+
+  it('protege a trilha completa no acesso direto por professor', async () => {
+    renderRoute('/coordenacao/auditoria', ['professor'])
+    expect(await screen.findByRole('heading', { name: 'Acesso negado' })).toBeVisible()
+    expect(calls).toHaveLength(0)
   })
 })

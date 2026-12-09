@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
-import { PageHeading } from '@/components/molecules/PageHeading'
+import { SessionHeading } from '@/components/molecules/SessionHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { LiveActivity } from '@/components/organisms/LiveActivity'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
@@ -11,7 +11,6 @@ import { env } from '@/config/env'
 import { apiLiveSource, sessionUuid } from '@/features/live/api'
 import { makeMockServer } from '@/features/live/mock'
 import { LiveError, type LiveEvent, type ParticipantExit } from '@/features/live/model'
-import { reportSessionPath } from '@/routes/dashboard'
 import { reportError } from '@/services/reports'
 import { findMockSession } from '@/services/sessions'
 import { useResource } from '@/services/useResource'
@@ -20,7 +19,6 @@ import './LiveSessionPage.css'
 import './ReportsHistoryCoordination.css'
 
 const noExits = new Map<string, ParticipantExit>()
-const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 
 export function HistorySessionPage() {
   const { id = '' } = useParams()
@@ -91,9 +89,16 @@ function HistorySession({ id }: { id: string }) {
     }
   }
 
+  const finished = snapshot?.session.status === 'finished'
   return (
     <>
-      <PageHeading title="Histórico da sessão" />
+      <SessionHeading
+        pageTitle="Histórico da sessão"
+        assessment={finished ? snapshot.session : undefined}
+        participantCount={snapshot?.participations.length}
+        subtitle={finished ? 'Histórico da sessão' : undefined}
+        showDates
+      />
       <div className="container sessions-content t30-content">
         <BackToSessions />
         {env.mockResources && <p className="t17-muted">Demonstração com dados fictícios.</p>}
@@ -109,19 +114,6 @@ function HistorySession({ id }: { id: string }) {
         {snapshot &&
           (snapshot.session.status === 'finished' ? (
             <>
-              <header className="t30-session">
-                <h2>{snapshot.session.title}</h2>
-                <p>
-                  {snapshot.session.class_group} · {snapshot.session.teacher.name}
-                </p>
-                <p>
-                  Criada em {date.format(new Date(snapshot.session.created_at))}
-                  {snapshot.session.started_at &&
-                    ` · Iniciada em ${date.format(new Date(snapshot.session.started_at))}`}
-                  {snapshot.session.ended_at &&
-                    ` · Finalizada em ${date.format(new Date(snapshot.session.ended_at))}`}
-                </p>
-              </header>
               {failure && <p role="alert">{failure}</p>}
               <LiveActivity
                 snapshot={{
@@ -143,14 +135,7 @@ function HistorySession({ id }: { id: string }) {
                   busy={false}
                 />
               </section>
-              <Link className="workflow-link" to={reportSessionPath(id)}>
-                Solicitar relatório desta sessão
-              </Link>
-              <SessionReports
-                id={id}
-                participations={snapshot.participations}
-                allowRequest={false}
-              />
+              <SessionReports id={id} participations={snapshot.participations} />
             </>
           ) : (
             <p role="status">O histórico fica disponível quando a sessão é finalizada.</p>

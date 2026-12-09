@@ -63,7 +63,7 @@ A consulta detalhada deverá apresentar, conforme os dados disponíveis na API:
 - Eventos e alertas registrados.
 - Estado de análise dos alertas.
 - Evidências e respectivos estados.
-- Relatórios associados.
+- Pedidos de PDF associados, com geração, acompanhamento e download no próprio Histórico pelos mesmos componentes de Relatórios.
 
 Reutilizar os componentes e serviços da tela Ao vivo quando aplicável, sem duplicar a implementação da linha do tempo, das evidências e da apresentação dos participantes.
 
@@ -103,6 +103,8 @@ As telas de acompanhamento deverão ser reutilizadas. Não criar versões duplic
 ### 4.4. Auditoria
 
 Integrar a consulta da trilha de auditoria da T52 à área de Coordenação.
+
+A Coordenação exibe até quatro registros recentes em uma linha do tempo compacta, na ordem da API. O link “Ver trilha de auditoria completa” abre `/coordenacao/auditoria`, rota exclusiva do coordenador, com todos os filtros, paginação e detalhes disponíveis.
 
 Apresentar, conforme o contrato:
 
@@ -396,6 +398,12 @@ Todas as telas deverão possuir estados de:
 As interfaces devem funcionar por teclado, com foco visível, rótulos acessíveis e textos em português do Brasil.
 
 Estados de relatório não devem depender exclusivamente de cor para serem compreendidos.
+
+Na tela de Relatórios, a faixa escura do protótipo segue o padrão do Ao vivo, com o estado e seu horário, o título da sessão e os campos Participantes, Turma e Professor responsável. A seleção da sessão e a geração de PDF ficam à direita. Abaixo, os pedidos ficam em uma lista compacta ao lado de “O que vai no relatório”. Os controles e as colunas se empilham em telas estreitas. O Histórico usa o mesmo cabeçalho e acrescenta os horários da sessão.
+
+A Coordenação e a Trilha de auditoria reutilizam o calendário e o seletor de horário da criação de sessões. A contagem fica ao lado do título da lista na Coordenação. No Ao vivo, o som dos alertas pode ser habilitado e desabilitado, e o estado da conexão fica em uma seção expansível abaixo da linha do tempo.
+
+Na Coordenação, a faixa escura reúne o filtro principal por professor e o total de sessões informado pela API. UUID, turma, estado e período de criação ficam em “Mais filtros”. Em desktop, a lista de sessões e a atividade recente aparecem lado a lado. Em telas estreitas, aparecem em uma coluna.
 
 ## 9. Testes
 

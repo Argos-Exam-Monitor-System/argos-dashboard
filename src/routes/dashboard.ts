@@ -10,6 +10,7 @@ export const livePreviewPath = '/sessoes/ao-vivo'
 export const historySessionRoute = '/sessoes/:id/historico'
 export const reportsPath = '/relatorios'
 export const coordinationPath = '/coordenacao'
+export const auditTrailPath = '/coordenacao/auditoria'
 
 export function historySessionPath(id: string) {
   return `/sessoes/${encodeURIComponent(id)}/historico`
@@ -45,6 +46,7 @@ export const dashboardRoutes = [
     title: 'Histórico institucional',
     coordinatorOnly: true,
   },
+  { path: auditTrailPath, title: 'Trilha de auditoria', coordinatorOnly: true },
   { path: waitingRoomPreviewPath, title: 'Sala de espera' },
   { path: waitingRoomRoute, title: 'Sala de espera' },
   { path: livePreviewPath, title: 'Sessão ao vivo' },

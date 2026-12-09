@@ -1,0 +1,344 @@
+.coord-heading > .container {
+  padding-block: 32px;
+}
+
+.coord-filter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px 24px;
+}
+
+.coord-heading-title p {
+  margin: 0 0 8px;
+  color: var(--pergaminho);
+  font-size: 14px;
+}
+
+.coord-filter-primary,
+.coord-filter-actions {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.coord-filter-primary label {
+  display: grid;
+  gap: 5px;
+  color: var(--pergaminho);
+  font-size: 14px;
+}
+
+.coord-filter-primary select {
+  width: 15rem;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1px solid var(--tinta-suave);
+  border-radius: 8px;
+  background: var(--tinta);
+  color: var(--papiro);
+  color-scheme: dark;
+  font:
+    500 1rem Outfit,
+    system-ui,
+    sans-serif;
+}
+
+.coord-filter-primary select::picker-icon {
+  color: var(--pergaminho);
+}
+
+.coord-filter-primary .login-action {
+  min-height: 48px;
+  padding-inline: 16px;
+  color: var(--tinta);
+  background: var(--papiro);
+}
+
+.coord-filter-primary .login-action:not(:disabled):hover {
+  background: var(--pergaminho);
+}
+
+.coord-filter-extra,
+.coord-filter-error {
+  grid-column: 1 / -1;
+}
+
+.coord-filter-extra summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  margin-inline-start: auto;
+  padding: 7px 12px;
+  border: 1px solid var(--tinta-suave);
+  border-radius: 8px;
+  color: var(--papiro);
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.coord-filter-extra summary::-webkit-details-marker {
+  display: none;
+}
+
+.coord-filter-extra[open] summary > svg {
+  rotate: 180deg;
+}
+
+.coord-filter-extra .t30-filter-card {
+  margin-block-start: 12px;
+}
+
+.coord-filter-error {
+  margin: 0;
+  color: var(--papiro);
+}
+
+.coord-filter :focus-visible {
+  outline: 2px solid var(--ouro);
+  outline-offset: 3px;
+}
+
+.coord-filter .t30-filter-card :focus-visible {
+  outline-color: var(--tinta-suave);
+}
+
+.coord-session-count {
+  color: var(--tinta-suave);
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.coord-content {
+  display: grid;
+  grid-template-columns: minmax(0, 63.5fr) minmax(0, 36.5fr);
+  align-items: start;
+  gap: 32px;
+  padding-block: 32px 40px;
+}
+
+.coord-content h2,
+.coord-audit-page h2 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.coord-session-list:not(:empty) {
+  border: 1px solid var(--pergaminho);
+  border-radius: 8px;
+  background: var(--creme);
+}
+
+.coord-session-list > li {
+  min-height: 74px;
+  align-items: center;
+  padding: 12px 20px;
+}
+
+.coord-session-list > li:first-child {
+  border-top: 0;
+}
+
+.coord-session-list > li > div:first-child {
+  flex: 1 1 175px;
+}
+
+.coord-session-list p {
+  font-size: 14px;
+}
+
+.coord-audit {
+  padding: clamp(16px, 3vw, 24px);
+  border: 1px solid var(--pergaminho);
+  border-radius: 8px;
+  background: var(--creme);
+}
+
+.coord-audit-timeline {
+  list-style: none;
+  margin: 18px 0;
+  padding: 0;
+}
+
+.coord-audit-timeline li {
+  position: relative;
+  padding-inline-start: 22px;
+  overflow-wrap: anywhere;
+}
+
+.coord-audit-timeline li + li {
+  padding-block-start: 15px;
+}
+
+.coord-audit-timeline li::before {
+  content: '';
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 0;
+  width: 9px;
+  height: 9px;
+  border: 1px solid var(--tinta-suave);
+  border-radius: 50%;
+  background: var(--ouro);
+}
+
+.coord-audit-timeline li + li::before {
+  inset-block-start: 23px;
+}
+
+.coord-audit-timeline li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  inset-block: 17px -23px;
+  inset-inline-start: 4px;
+  width: 1px;
+  background: var(--pergaminho-suave);
+}
+
+.coord-audit-timeline li + li::after {
+  inset-block-start: 32px;
+}
+
+.coord-audit-entry,
+.audit-record header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.coord-audit-entry strong {
+  font-weight: 500;
+}
+
+.coord-audit-timeline p {
+  margin: 3px 0 0;
+}
+
+.coord-audit-timeline p,
+.coord-audit-timeline time,
+.coord-demo {
+  color: var(--tinta-suave);
+  font-size: 14px;
+}
+
+.coord-audit .coord-audit-link {
+  justify-content: space-between;
+  width: 100%;
+  margin-block-start: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--pergaminho-suave);
+  background: var(--pergaminho);
+}
+
+.coord-audit .coord-audit-link:hover {
+  background: var(--ouro);
+}
+
+.coord-audit-link svg {
+  flex: none;
+}
+
+.coord-demo {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.coord-audit-page {
+  padding-block: 24px 40px;
+}
+
+.coord-audit-page form {
+  margin-block: 12px 24px;
+}
+
+.t30-audit-list {
+  display: grid;
+  gap: 12px;
+}
+
+.t30-audit-list > li {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+
+.audit-record {
+  display: grid;
+  gap: 12px;
+  padding: clamp(14px, 2vw, 20px);
+  border: 1px solid var(--pergaminho);
+  border-radius: 8px;
+  background: var(--creme);
+}
+
+.audit-record h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.audit-record dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 10px 20px;
+  margin: 0;
+}
+
+.audit-record dd {
+  margin: 2px 0 0;
+}
+
+.audit-record dt,
+.audit-record small,
+.audit-record time {
+  color: var(--tinta-suave);
+  font-size: 14px;
+}
+
+.audit-record small {
+  display: block;
+}
+
+.audit-record details {
+  border-block-start: 1px solid var(--pergaminho);
+  padding-block-start: 10px;
+}
+
+.audit-record summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.audit-record details dl {
+  margin-block-start: 10px;
+}
+
+@media (max-width: 850px) {
+  .coord-content,
+  .coord-filter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .coord-filter-extra summary {
+    margin-inline-start: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  .coord-heading > .container {
+    padding-block: 24px;
+  }
+
+  .coord-filter-primary label,
+  .coord-filter-primary select {
+    width: 100%;
+  }
+}

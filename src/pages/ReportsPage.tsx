@@ -1,20 +1,26 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import argosEye from '@/assets/argos-login-icon.svg'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
-import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { ResourcePager } from '@/components/molecules/ResourcePager'
+import { SessionHeading } from '@/components/molecules/SessionHeading'
 import { SessionReports } from '@/components/organisms/SessionReports'
 import { env } from '@/config/env'
 import { sessionUuid } from '@/features/live/api'
 import { LiveError } from '@/features/live/model'
 import { makeMockServer } from '@/features/live/mock'
-import { getSessionDetails, findMockSession, listSessions } from '@/services/sessions'
+import {
+  getSessionDetails,
+  findMockSession,
+  listSessions,
+  type AssessmentSession,
+} from '@/services/sessions'
 import { reportError } from '@/services/reports'
 import { useResource } from '@/services/useResource'
 import { useDashboardIdentity } from '@/services/useSessionAccess'
 import './ReportsHistoryCoordination.css'
-
+import './ReportsPage.css'
 export function ReportsPage() {
   const [params, setParams] = useSearchParams()
   const [page, setPage] = useState(0)
@@ -30,61 +36,60 @@ export function ReportsPage() {
   const listing = useResource(load)
   const items = listing.status === 'ready' ? listing.data.items : []
 
-  return (
-    <>
-      <PageHeading title="Relatórios" />
-      <div className="container sessions-content t30-content">
-        {env.mockResources && <p className="t17-muted">Demonstração com dados fictícios.</p>}
-        <section className="t17-full t30-panel" aria-label="Selecionar sessão">
-          <label className="t30-session-selector">
-            Sessão
-            <select
-              value={selected}
-              onChange={(event) =>
-                setParams(event.target.value ? { sessao: event.target.value } : {})
-              }
-            >
-              <option value="">Selecione uma sessão</option>
-              {selected && !items.some(({ id }) => id === selected) && (
-                <option value={selected}>Sessão selecionada</option>
-              )}
-              {items.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.title} · {item.class_group}
-                </option>
-              ))}
-            </select>
-          </label>
-          {listing.status === 'loading' && (
-            <EstadoConsulta estado="carregando" mensagem="Carregando sessões…" />
+  const picker = (
+    <div className="reports-picker">
+      <label className="reports-field">
+        Sessão
+        <select
+          className="project-select"
+          value={selected}
+          onChange={(event) => setParams(event.target.value ? { sessao: event.target.value } : {})}
+        >
+          <option value="">Selecione uma sessão</option>
+          {selected && !items.some(({ id }) => id === selected) && (
+            <option value={selected}>Sessão selecionada</option>
           )}
-          {listing.status === 'error' && (
-            <ResourceError
-              message={reportError(listing.error, 'Não foi possível carregar as sessões.')}
-              retry={listing.reload}
+          {items.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="reports-picker-feedback">
+        {listing.status === 'loading' && (
+          <EstadoConsulta estado="carregando" mensagem="Carregando sessões…" />
+        )}
+        {listing.status === 'error' && (
+          <ResourceError
+            message={reportError(listing.error, 'Não foi possível carregar as sessões.')}
+            retry={listing.reload}
+          />
+        )}
+        {listing.status === 'ready' && (
+          <>
+            {items.length === 0 && (
+              <EstadoConsulta estado="vazio" mensagem="Nenhuma sessão disponível nesta página." />
+            )}
+            <ResourcePager
+              page={page}
+              total={listing.data.total_pages}
+              onPage={setPage}
+              label="Paginação do seletor de sessões"
             />
-          )}
-          {listing.status === 'ready' && (
-            <>
-              {items.length === 0 && (
-                <EstadoConsulta estado="vazio" mensagem="Nenhuma sessão disponível nesta página." />
-              )}
-              <ResourcePager
-                page={page}
-                total={listing.data.total_pages}
-                onPage={setPage}
-                label="Paginação do seletor de sessões"
-              />
-            </>
-          )}
-        </section>
-        {selected && <ReportContext key={selected} id={selected} />}
+          </>
+        )}
       </div>
-    </>
+    </div>
+  )
+  return selected ? (
+    <ReportContext key={selected} id={selected} picker={picker} />
+  ) : (
+    <ReportsLayout picker={picker} />
   )
 }
 
-function ReportContext({ id }: { id: string }) {
+function ReportContext({ id, picker }: { id: string; picker: ReactNode }) {
   const {
     teacher: { id: teacherId, name },
     coordinator,
@@ -104,44 +109,102 @@ function ReportContext({ id }: { id: string }) {
   )
   const detail = useResource(load)
   if (detail.status === 'loading')
-    return <EstadoConsulta estado="carregando" mensagem="Carregando sessão…" />
+    return (
+      <ReportsLayout
+        picker={picker}
+        list={<EstadoConsulta estado="carregando" mensagem="Carregando sessão…" />}
+      />
+    )
   if (detail.status === 'error')
     return (
-      <ResourceError
-        message={reportError(detail.error, 'Não foi possível carregar a sessão.')}
-        retry={detail.reload}
+      <ReportsLayout
+        picker={picker}
+        list={
+          <ResourceError
+            message={reportError(detail.error, 'Não foi possível carregar a sessão.')}
+            retry={detail.reload}
+          />
+        }
       />
     )
   const { assessment, participations } = detail.data
-  const sessionStatus = {
-    created: 'Criada',
-    in_progress: 'Em andamento',
-    finished: 'Finalizada',
-  }[assessment.status]
+  return (
+    <SessionReports
+      id={id}
+      participations={participations}
+      renderLayout={(request, list) => (
+        <ReportsLayout
+          assessment={assessment}
+          participantCount={participations.length}
+          picker={picker}
+          request={request}
+          list={list}
+        />
+      )}
+    />
+  )
+}
+
+function ReportsLayout({
+  assessment,
+  participantCount = 0,
+  picker,
+  request,
+  list,
+}: {
+  assessment?: AssessmentSession
+  participantCount?: number
+  picker: ReactNode
+  request?: ReactNode
+  list?: ReactNode
+}) {
   return (
     <>
-      <header className="t30-session">
-        <span className={`session-status ${assessment.status}`}>{sessionStatus}</span>
-        <h2>{assessment.title}</h2>
-        <p>
-          {assessment.class_group} · {assessment.teacher.name} · {participations.length}{' '}
-          {participations.length === 1 ? 'participante' : 'participantes'}
-        </p>
-      </header>
-      <div className="t30-report-workspace">
-        <div className="t30-report-data">
-          <SessionReports id={id} participations={participations} />
+      <SessionHeading
+        pageTitle="Relatórios"
+        assessment={assessment}
+        participantCount={participantCount}
+        subtitle={
+          !assessment
+            ? 'Selecione uma sessão para gerar PDFs e acompanhar seus pedidos.'
+            : undefined
+        }
+      >
+        <div className="reports-controls">
+          {picker}
+          {request}
         </div>
-        <aside className="t30-panel t30-report-help">
-          <h2>O que vai no relatório</h2>
-          <dl>
-            <dt>PDF geral</dt>
-            <dd>Resumo da sessão, com participantes e alertas.</dd>
-            <dt>PDF individual</dt>
-            <dd>Detalhes de uma participação, com eventos e computadores usados.</dd>
-          </dl>
-          <p>A geração continua em segundo plano enquanto você usa o painel.</p>
+      </SessionHeading>
+      <div className="container reports-content">
+        <div className="reports-list">
+          {list ?? (
+            <section className="report-orders-panel" aria-label="Pedidos de relatório">
+              <div className="t17-section-heading t30-toolbar">
+                <h2>Pedidos de relatório</h2>
+              </div>
+              <EstadoConsulta
+                estado="vazio"
+                mensagem="Selecione uma sessão para consultar os pedidos."
+              />
+            </section>
+          )}
+        </div>
+        <aside className="reports-help" aria-labelledby="reports-help-title">
+          <img src={argosEye} alt="" width={48} height={48} />
+          <h2 id="reports-help-title">O que vai no relatório</h2>
+          <ul>
+            <li>Sessão, horários e participantes no PDF geral</li>
+            <li>Alertas e capturas de tela, quando disponíveis</li>
+            <li>Eventos em ordem e computadores usados no PDF individual</li>
+          </ul>
+          <p>
+            A geração roda em segundo plano. Você pode continuar usando o painel e acompanhar o
+            status nesta tela.
+          </p>
         </aside>
+        {env.mockResources && (
+          <p className="reports-demo">Sessões e pedidos são dados de demonstração.</p>
+        )}
       </div>
     </>
   )

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
+import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { env } from '@/config/env'
 import type { Participation } from '@/services/participations'
@@ -23,11 +24,11 @@ const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: '
 export function SessionReports({
   id,
   participations,
-  allowRequest = true,
+  renderLayout,
 }: {
   id: string
   participations: Participation[]
-  allowRequest?: boolean
+  renderLayout?: (request: ReactNode, list: ReactNode) => ReactNode
 }) {
   const result = useReports(id)
   const [type, setType] = useState<Report['type']>('general')
@@ -90,43 +91,50 @@ export function SessionReports({
     }
   }
 
-  return (
-    <>
-      {allowRequest && result.reports && (
-        <form className="t30-filter" onSubmit={submit}>
-          <label>
-            Tipo de PDF
-            <select
-              value={type}
-              onChange={(event) =>
-                setType(event.target.value === 'individual' ? 'individual' : 'general')
-              }
-            >
-              <option value="general">Geral</option>
-              <option value="individual">Individual</option>
-            </select>
-          </label>
-          {type === 'individual' && (
-            <label>
-              Participante
-              <select required value={person} onChange={(event) => setPerson(event.target.value)}>
-                <option value="">Selecione</option>
-                {participations.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.participant.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          <button
-            className="login-action"
-            disabled={result.requesting || (type === 'individual' && !person)}
+  const request = result.reports && (
+    <form className="t30-filter report-request" onSubmit={submit} aria-label="Solicitar relatório">
+      <label>
+        Tipo de PDF
+        <select
+          className="project-select"
+          value={type}
+          onChange={(event) =>
+            setType(event.target.value === 'individual' ? 'individual' : 'general')
+          }
+        >
+          <option value="general">PDF geral</option>
+          <option value="individual">PDF individual</option>
+        </select>
+      </label>
+      {type === 'individual' && (
+        <label>
+          Participante
+          <select
+            className="project-select"
+            required
+            value={person}
+            onChange={(event) => setPerson(event.target.value)}
           >
-            {result.requesting ? 'Solicitando…' : 'Solicitar PDF'}
-          </button>
-        </form>
+            <option value="">Selecione</option>
+            {participations.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.participant.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
+      <button
+        className="login-action icon-action"
+        disabled={result.requesting || (type === 'individual' && !person)}
+      >
+        <InterfaceIcon name="report" />
+        {result.requesting ? 'Solicitando…' : 'Gerar relatório'}
+      </button>
+    </form>
+  )
+  const list = (
+    <>
       {result.requestError !== undefined && (
         <p role="alert">
           {reportError(
@@ -135,27 +143,21 @@ export function SessionReports({
           )}
         </p>
       )}
-      <section className="t17-full t30-panel" aria-label="Pedidos de relatório">
-        <div className="t17-section-heading t30-toolbar">
-          <h2>Pedidos de relatório</h2>
-          <button type="button" className="t17-secondary" onClick={() => void result.reload()}>
-            Atualizar pedidos
-          </button>
-        </div>
-        {result.error !== undefined && (
-          <ResourceError
-            message={reportError(result.error, 'Não foi possível atualizar os pedidos.')}
-            retry={result.reload}
-          />
-        )}
-        {!result.error && !result.reports && (
-          <EstadoConsulta estado="carregando" mensagem="Carregando relatórios…" />
-        )}
-        {result.reports?.length === 0 && (
-          <EstadoConsulta estado="vazio" mensagem="Ainda não há pedidos para esta sessão." />
-        )}
-        {downloadFailure && <p role="alert">{downloadFailure}</p>}
-        <ul className="t30-list">
+      {result.error !== undefined && (
+        <ResourceError
+          message={reportError(result.error, 'Não foi possível atualizar os pedidos.')}
+          retry={result.reload}
+        />
+      )}
+      {!result.error && !result.reports && (
+        <EstadoConsulta estado="carregando" mensagem="Carregando relatórios…" />
+      )}
+      {result.reports?.length === 0 && (
+        <EstadoConsulta estado="vazio" mensagem="Ainda não há pedidos para esta sessão." />
+      )}
+      {downloadFailure && <p role="alert">{downloadFailure}</p>}
+      {Boolean(result.reports?.length) && (
+        <ul className="t30-list report-orders">
           {result.reports?.map((report) => (
             <li key={report.id}>
               <div>
@@ -182,14 +184,15 @@ export function SessionReports({
                   ) : (
                     <button
                       type="button"
-                      className="t17-secondary"
+                      className="t17-secondary icon-action"
                       disabled={Boolean(downloading) || retryAfter?.id === report.id}
                       onClick={() => void download(report)}
                     >
-                      {downloading === report.id ? 'Baixando…' : 'Baixar PDF'}
+                      <InterfaceIcon name="download" />
+                      {downloading === report.id ? 'Baixando…' : 'Baixar'}
                     </button>
                   ))}
-                {report.status === 'failed' && allowRequest && (
+                {report.status === 'failed' && (
                   <button
                     type="button"
                     className="t17-secondary"
@@ -209,7 +212,35 @@ export function SessionReports({
             </li>
           ))}
         </ul>
-      </section>
+      )}
     </>
+  )
+  const toolbar = (
+    <div className="t17-section-heading t30-toolbar">
+      <h2>Pedidos de relatório</h2>
+      <button
+        type="button"
+        className="t17-secondary icon-action"
+        onClick={() => void result.reload()}
+      >
+        <InterfaceIcon name="refresh" />
+        Atualizar pedidos
+      </button>
+    </div>
+  )
+  return renderLayout ? (
+    renderLayout(
+      request,
+      <section className="report-orders-panel" aria-label="Pedidos de relatório">
+        {toolbar}
+        {list}
+      </section>,
+    )
+  ) : (
+    <section className="report-orders-panel t30-panel" aria-label="Pedidos de relatório">
+      {toolbar}
+      {request}
+      {list}
+    </section>
   )
 }

@@ -40,8 +40,12 @@ const demoEntries: AuditEntry[] = [
   },
 ]
 
-export async function listAudit(filters: AuditFilters, page: number, signal: AbortSignal) {
-  const size = 20
+export async function listAudit(
+  filters: AuditFilters,
+  page: number,
+  signal: AbortSignal,
+  size = 20,
+) {
   if (!env.mockResources) {
     return (
       await http.get<AuditPage>('/api/v1/audit', { params: { ...filters, page, size }, signal })

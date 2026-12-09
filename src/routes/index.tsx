@@ -7,12 +7,14 @@ import { LiveSessionPage } from '@/pages/LiveSessionPage'
 import { HistorySessionPage } from '@/pages/HistorySessionPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { CoordinationPage } from '@/pages/CoordinationPage'
+import { AuditPage } from '@/pages/AuditPage'
 import { LoginPage } from '@/pages/LoginPage'
 import { PresetsPage } from '@/pages/PresetsPage'
 import { SessionsPage } from '@/pages/SessionsPage'
 import { WaitingRoomPage } from '@/pages/WaitingRoomPage'
 import {
   dashboardRoutes,
+  auditTrailPath,
   coordinationPath,
   deniedPath,
   livePreviewPath,
@@ -37,6 +39,7 @@ export const routes: RouteObject[] = [
         if (path === historySessionRoute) return { path, element: <HistorySessionPage /> }
         if (path === reportsPath) return { path, element: <ReportsPage /> }
         if (path === coordinationPath) return { path, element: <CoordinationPage /> }
+        if (path === auditTrailPath) return { path, element: <AuditPage /> }
         if (path === livePreviewPath)
           return {
             path,
