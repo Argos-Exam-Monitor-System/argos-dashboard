@@ -3,12 +3,13 @@ import { useCallback, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
+import { SessionLink } from '@/components/molecules/SessionLink'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { WaitingRoomHeader } from '@/components/organisms/WaitingRoomHeader'
 import { env } from '@/config/env'
-import { liveSessionPath, waitingRoomPreviewPath } from '@/routes/dashboard'
+import { waitingRoomPreviewPath } from '@/routes/dashboard'
 import { http } from '@/services/http/cliente'
 import {
   authorizeConnection,
@@ -325,9 +326,7 @@ function WaitingRoom({ id }: { id: string }) {
           }
         >
           {current.status === 'in_progress' && (
-            <Link className="workflow-link" to={liveSessionPath(id)}>
-              Acompanhar ao vivo
-            </Link>
+            <SessionLink id={id} destination="live" label="Acompanhar ao vivo" />
           )}
           {canConduct && current.status === 'created' && (
             <>

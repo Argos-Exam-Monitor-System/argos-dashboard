@@ -1,7 +1,8 @@
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { ResourceError } from '@/components/molecules/ResourceError'
-import { historySessionPath, liveSessionPath, waitingRoomPath } from '@/routes/dashboard'
+import { SessionLink } from '@/components/molecules/SessionLink'
+import { waitingRoomPath } from '@/routes/dashboard'
 import type { useSessions } from '@/services/useSessions'
 
 const labels = { created: 'Criada', in_progress: 'Em andamento', finished: 'Finalizada' }
@@ -59,22 +60,18 @@ export function SessionList({
                       </div>
                       <span className={'session-status ' + item.status}>{labels[item.status]}</span>
                       {item.status === 'finished' && (
-                        <Link
-                          className="workflow-link session-room-link"
-                          to={historySessionPath(item.id)}
-                          aria-label={`Consultar histórico de ${item.title}`}
-                        >
-                          Histórico
-                        </Link>
+                        <SessionLink
+                          id={item.id}
+                          destination="history"
+                          accessibleLabel={`Consultar histórico de ${item.title}`}
+                        />
                       )}
                       {item.status === 'in_progress' && (
-                        <Link
-                          className="workflow-link session-room-link session-live-link"
-                          aria-label={`Acompanhar ao vivo: ${item.title}`}
-                          to={liveSessionPath(item.id)}
-                        >
-                          Ao vivo
-                        </Link>
+                        <SessionLink
+                          id={item.id}
+                          destination="live"
+                          accessibleLabel={`Acompanhar ao vivo: ${item.title}`}
+                        />
                       )}
                       {showWaitingRoom && item.status === 'created' && (
                         <Link
