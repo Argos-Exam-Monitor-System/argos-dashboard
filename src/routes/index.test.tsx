@@ -107,6 +107,9 @@ describe('Navegação do dashboard', () => {
     '/presets',
     '/relatorios',
     '/coordenacao',
+    '/coordenacao/auditoria',
+    '/acesso-negado',
+    '/rota-inexistente',
   ])('CT-091 · participante em %s não carrega recursos', async (path) => {
     env.mockResources = false
     const get = vi.spyOn(http, 'get')
@@ -114,8 +117,16 @@ describe('Navegação do dashboard', () => {
     const { router } = renderRoute(path, ['participante'])
     expect(await screen.findByRole('heading', { name: 'Acesso negado' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/acesso-negado')
-    expect(screen.getAllByRole('link')).toHaveLength(1)
-    await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
+    expect(screen.getByRole('img', { name: 'ARGOS' })).toBeVisible()
+    expect(screen.getByText(/use o aplicativo ARGOS/)).toBeVisible()
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pessoa de teste')).not.toBeInTheDocument()
+    expect(screen.getByRole('main')).toHaveFocus()
+    const user = userEvent.setup()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Sair' })).toHaveFocus()
+    await user.keyboard('{Enter}')
     expect(session.logout).toHaveBeenCalledOnce()
     expect(get).not.toHaveBeenCalled()
     expect(post).not.toHaveBeenCalled()
@@ -134,6 +145,7 @@ describe('Navegação do dashboard', () => {
   it('nega acesso a conta sem papel autorizado em Sessões', async () => {
     renderRoute('/sessoes', ['offline_access'])
     expect(await screen.findByRole('heading', { name: 'Acesso negado' })).toBeVisible()
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument()
   })
 
   it('navega pelos atalhos com foco no conteúdo e mantém a rota antiga de prévia', async () => {
