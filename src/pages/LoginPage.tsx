@@ -12,9 +12,9 @@ import { isLiveSessionPath, landingPath } from '@/routes/dashboard'
 
 const errors: Partial<Record<SessionStatus, string>> = {
   expired: 'Sua sessão expirou. Entre novamente para continuar.',
-  unavailable: 'Não foi possível conectar ao Keycloak. Tente novamente.',
-  'sign-in-error': 'Não foi possível abrir o login do Keycloak. Tente novamente.',
-  'sign-out-error': 'Não foi possível encerrar a sessão no Keycloak. Tente novamente.',
+  unavailable: 'Não foi possível conectar ao serviço de autenticação. Tente novamente.',
+  'sign-in-error': 'Não foi possível abrir a página de login. Tente novamente.',
+  'sign-out-error': 'Não foi possível encerrar a sessão. Tente novamente.',
 }
 
 const retryLabels: Partial<Record<SessionStatus, string>> = {
@@ -61,7 +61,9 @@ export function LoginPage() {
           <h1 id="login-heading">Entrar</h1>
           <p>Para professores e coordenadores.</p>
           {error && <EstadoConsulta estado="erro" mensagem={error} />}
-          {isSigningIn && <EstadoConsulta estado="carregando" mensagem="Abrindo o Keycloak…" />}
+          {isSigningIn && (
+            <EstadoConsulta estado="carregando" mensagem="Abrindo a página de login…" />
+          )}
           {isSigningOut ? (
             <EstadoConsulta estado="carregando" mensagem="Encerrando sessão…" />
           ) : (
