@@ -249,6 +249,18 @@ describe('T30 em modo API com transporte simulado', () => {
       }
       if (url === '/api/v1/sessions') data = { ...page, items: [] }
       if (url === '/api/v1/coordination/sessions') data = page
+      if (url === '/api/v1/coordination/sessions' && config.params?.size === 200) {
+        const secondPage = config.params.page === 1
+        data = {
+          items: secondPage
+            ? [historicalSession]
+            : [{ ...historicalSession, id: teacherId, title: 'Sessão mais recente' }],
+          page: config.params.page,
+          size: 200,
+          total_items: 201,
+          total_pages: 2,
+        }
+      }
       if (url === '/api/v1/audit')
         data = {
           ...page,
@@ -314,6 +326,16 @@ describe('T30 em modo API com transporte simulado', () => {
     http.defaults.adapter = adapter
     env.mockResources = previous
     vi.unstubAllGlobals()
+  })
+
+  it('reúne as sessões de todas as páginas no seletor de relatórios', async () => {
+    renderRoute('/relatorios', ['coordenador'])
+    const picker = await screen.findByRole('combobox', { name: 'Sessão' })
+    const lastSession = await within(picker).findByRole('option', { name: historicalSession.title })
+    expect(within(picker).getByRole('option', { name: 'Sessão mais recente' })).toBeInTheDocument()
+    expect(screen.queryByRole('navigation', { name: 'Paginação do seletor de sessões' })).toBeNull()
+    await userEvent.selectOptions(picker, lastSession)
+    expect(await screen.findByRole('heading', { name: historicalSession.title })).toBeVisible()
   })
 
   it('CT-066 e CT-067 · reutiliza a consulta da T26 no Histórico sem som e sem stream', async () => {

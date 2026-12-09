@@ -1,9 +1,8 @@
-import { useCallback, useState, type ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import argosEye from '@/assets/argos-login-icon.svg'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { ResourceError } from '@/components/molecules/ResourceError'
-import { ResourcePager } from '@/components/molecules/ResourcePager'
 import { SessionHeading } from '@/components/molecules/SessionHeading'
 import { SessionReports } from '@/components/organisms/SessionReports'
 import { env } from '@/config/env'
@@ -23,18 +22,28 @@ import './ReportsHistoryCoordination.css'
 import './ReportsPage.css'
 export function ReportsPage() {
   const [params, setParams] = useSearchParams()
-  const [page, setPage] = useState(0)
   const selected = params.get('sessao') ?? ''
   const {
     teacher: { id, name },
     coordinator,
   } = useDashboardIdentity()
   const load = useCallback(
-    (signal: AbortSignal) => listSessions({ id, name }, coordinator, {}, page, 20, signal),
-    [id, name, coordinator, page],
+    async (signal: AbortSignal) => {
+      const sessions = new Map<string, AssessmentSession>()
+      let page = 0
+      let totalPages = 1
+      while (page < totalPages) {
+        const result = await listSessions({ id, name }, coordinator, {}, page, 200, signal)
+        for (const item of result.items) sessions.set(item.id, item)
+        totalPages = result.total_pages
+        page += 1
+      }
+      return [...sessions.values()]
+    },
+    [id, name, coordinator],
   )
   const listing = useResource(load)
-  const items = listing.status === 'ready' ? listing.data.items : []
+  const items = listing.status === 'ready' ? listing.data : []
 
   const picker = (
     <div className="reports-picker">
@@ -66,18 +75,8 @@ export function ReportsPage() {
             retry={listing.reload}
           />
         )}
-        {listing.status === 'ready' && (
-          <>
-            {items.length === 0 && (
-              <EstadoConsulta estado="vazio" mensagem="Nenhuma sessão disponível nesta página." />
-            )}
-            <ResourcePager
-              page={page}
-              total={listing.data.total_pages}
-              onPage={setPage}
-              label="Paginação do seletor de sessões"
-            />
-          </>
+        {listing.status === 'ready' && items.length === 0 && (
+          <EstadoConsulta estado="vazio" mensagem="Nenhuma sessão disponível." />
         )}
       </div>
     </div>
