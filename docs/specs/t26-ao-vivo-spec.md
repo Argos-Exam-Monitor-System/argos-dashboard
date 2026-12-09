@@ -24,29 +24,29 @@ A T21 está integrada ao backend pelo [PR #49](https://github.com/Argos-Exam-Mon
 
 Em desenvolvimento, usar o proxy Vite de `/api/v1`. Usar a composição da URL e a sessão Keycloak existentes. REST JSON reutiliza o cliente HTTP. SSE e print usam `fetch` com o token atual de acesso apenas no header `Authorization: Bearer`. Usar `VITE_DATA_SOURCE` para selecionar os adaptadores mock ou API, com a mesma tela e sem fallback silencioso.
 
-| Operação | API confirmada no OpenAPI do `develop` |
-| --- | --- |
-| Obter estado | `GET /api/v1/sessions/{id}`, `GET /api/v1/sessions/{id}/participations`, `GET /api/v1/sessions/{id}/events` |
-| Ouvir alterações | `GET /api/v1/sessions/{id}/stream` usando `@microsoft/fetch-event-source` |
-| Abrir print | `GET /api/v1/evidence/{id}/content`, com o ID de `Event.evidence` |
-| Marcar como analisado | `POST /api/v1/events/{id}/reviewed` |
-| Editar horário-limite | `PATCH /api/v1/sessions/{id}/deadline` com `{ "deadline": "<data/hora ISO 8601>" }` |
-| Trocar código | `POST /api/v1/sessions/{id}/code` |
-| Finalizar sessão | `POST /api/v1/sessions/{id}/end` |
+| Operação              | API confirmada no OpenAPI do `develop`                                                                      |
+| --------------------- | ----------------------------------------------------------------------------------------------------------- |
+| Obter estado          | `GET /api/v1/sessions/{id}`, `GET /api/v1/sessions/{id}/participations`, `GET /api/v1/sessions/{id}/events` |
+| Ouvir alterações      | `GET /api/v1/sessions/{id}/stream` usando `@microsoft/fetch-event-source`                                   |
+| Abrir print           | `GET /api/v1/evidence/{id}/content`, com o ID de `Event.evidence`                                           |
+| Marcar como analisado | `POST /api/v1/events/{id}/reviewed`                                                                         |
+| Editar horário-limite | `PATCH /api/v1/sessions/{id}/deadline` com `{ "deadline": "<data/hora ISO 8601>" }`                         |
+| Trocar código         | `POST /api/v1/sessions/{id}/code`                                                                           |
+| Finalizar sessão      | `POST /api/v1/sessions/{id}/end`                                                                            |
 
 A consulta de eventos é paginada (`page` começa em 0, `size` padrão 50 e máximo 200) e a API ordena do mais antigo ao mais recente. Na carga e na reconexão, percorrer as páginas necessárias para recuperar o estado exibido, os indicadores e os eventos de saída. `evento` e `alerta` enviam o `Event` completo. Consolidar registros por `Event.id`. `sessao` traz `started`, `deadline_changed`, `code_changed` e `ended`. Ignorar keep-alives e mensagens fora do escopo sem afetar o stream.
 
 ### Evidências
 
-| Dado recebido | Exibição |
-| --- | --- |
-| Sem `Event.evidence` | Sem print associado |
-| `pending` até 2 minutos inclusive | Pendente |
-| `pending` há mais de 2 minutos | Atrasada |
-| `received` | Recebida e pode abrir |
-| `received_late` | Recebida com atraso e pode abrir |
-| `not_received` | Não recebida |
-| `inconsistent` | Inconsistente, com indicação da divergência |
+| Dado recebido                     | Exibição                                    |
+| --------------------------------- | ------------------------------------------- |
+| Sem `Event.evidence`              | Sem print associado                         |
+| `pending` até 2 minutos inclusive | Pendente                                    |
+| `pending` há mais de 2 minutos    | Atrasada                                    |
+| `received`                        | Recebida e pode abrir                       |
+| `received_late`                   | Recebida com atraso e pode abrir            |
+| `not_received`                    | Não recebida                                |
+| `inconsistent`                    | Inconsistente, com indicação da divergência |
 
 O contrato não expõe a data de início da pendência em `EvidenceRef`. Usar `Event.received_at` como referência para o cálculo local, sujeito à confirmação do time se houver outro campo no backend em uso. Atualizar o rótulo ao cruzar o limite mesmo sem novo evento. Atualizar o estado do print ao receber o evento correspondente ou pela recarga REST. A atualização do SSE quando a evidência chega pertence à T23. Usar um JPEG sintético no mock. Exibir o JPEG retornado pela API via URL de objeto criada do blob, revogando-a ao fechar, trocar de evento ou desmontar. Tratar imagem indisponível e erros HTTP sem inventar um novo estado de evidência. Se o contrato em uso responder `409` para pendente ou inconsistente, mostrar a informação sem abrir o arquivo. As decisões de integridade e ausência final vêm do backend.
 
@@ -58,17 +58,17 @@ O backend fecha o stream no `exp` do token e ignora `Last-Event-ID`. A aplicaç�
 
 ## Validação
 
-| Caso | Verificação observável |
-| --- | --- |
-| CT-015, CT-017, CT-018 | O professor troca o código e invalida o anterior, ajusta o limite refletido no cliente e encerra após confirmação. |
-| CT-059 | Estado de cada participante aparece corretamente, incluindo sair e desconectar, durante SSE e após recarga. |
-| CT-060 | Um novo alerta do cliente ganha destaque e toca uma vez. |
-| CT-061, EVD-004 | A evidência disponível abre para o professor dono. Testar todos os rótulos no mock e os estados que o ambiente real permite reproduzir. |
-| CT-062 | Professor marca alerta do cliente e do servidor como analisado e a atualização se reflete sem duplicar nem tocar. |
-| CT-111, EVD-008 | Coordenador consulta sessão e print de outro professor, sem ações de condução. Professor de outra sessão recebe acesso negado. |
-| TRN-09, TRN-14 | A interface trata alerta e print como elementos de análise humana. |
-| Reconexão | Derrubar apenas o SSE. Enquanto indisponível, alterar o estado da sessão ou gerar alerta. Confirmar aviso, recarga REST antes da nova escuta, atualização sem duplicação e recepção dos próximos eventos. Repetir com renovação de token e falha de REST. |
-| PD-15 | Com 50 participantes, medir p95 de até 2 s da aceitação pela API à exibição na tela. A medição de backend até SSE não cobre a etapa de exibição. |
+| Caso                   | Verificação observável                                                                                                                                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CT-015, CT-017, CT-018 | O professor troca o código e invalida o anterior, ajusta o limite refletido no cliente e encerra após confirmação.                                                                                                                                        |
+| CT-059                 | Estado de cada participante aparece corretamente, incluindo sair e desconectar, durante SSE e após recarga.                                                                                                                                               |
+| CT-060                 | Um novo alerta do cliente ganha destaque e toca uma vez.                                                                                                                                                                                                  |
+| CT-061, EVD-004        | A evidência disponível abre para o professor dono. Testar todos os rótulos no mock e os estados que o ambiente real permite reproduzir.                                                                                                                   |
+| CT-062                 | Professor marca alerta do cliente e do servidor como analisado e a atualização se reflete sem duplicar nem tocar.                                                                                                                                         |
+| CT-111, EVD-008        | Coordenador consulta sessão e print de outro professor, sem ações de condução. Professor de outra sessão recebe acesso negado.                                                                                                                            |
+| TRN-09, TRN-14         | A interface trata alerta e print como elementos de análise humana.                                                                                                                                                                                        |
+| Reconexão              | Derrubar apenas o SSE. Enquanto indisponível, alterar o estado da sessão ou gerar alerta. Confirmar aviso, recarga REST antes da nova escuta, atualização sem duplicação e recepção dos próximos eventos. Repetir com renovação de token e falha de REST. |
+| PD-15                  | Com 50 participantes, medir p95 de até 2 s da aceitação pela API à exibição na tela. A medição de backend até SSE não cobre a etapa de exibição.                                                                                                          |
 
 Rodar `npm run build`, `npm run lint`, `npm run format:check` e `npm test`. Cobrir no Vitest o limiar de dois minutos, a reconexão e a corrida de atualização, alerta novo versus atualização e a matriz de permissões. Anotar os resultados do mock e do Compose separadamente, com cenário, resultado e evidência para a T42. Marcar como pendente qualquer caso sem teste real.
 
