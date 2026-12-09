@@ -1,0 +1,49 @@
+.access-denied {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: clamp(24px, 5vw, 64px);
+  background: var(--tinta);
+}
+
+.access-denied-content {
+  display: grid;
+  justify-items: center;
+  gap: 24px;
+  width: min(100%, 460px);
+}
+
+.access-denied-brand {
+  display: block;
+  width: 156px;
+  max-width: 100%;
+  height: auto;
+}
+
+.access-denied-card {
+  display: grid;
+  gap: 12px;
+  padding: clamp(24px, 5vw, 40px);
+  border: 1px solid var(--pergaminho);
+  border-radius: 12px;
+  background: var(--papiro);
+  text-align: center;
+}
+
+.access-denied-card h1 {
+  margin: 0;
+  font-size: clamp(1.75rem, 5vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.access-denied-card p {
+  margin: 0;
+  color: var(--tinta-suave);
+}
+
+.access-denied-card .login-action {
+  justify-self: center;
+  min-width: 120px;
+  margin-block-start: 8px;
+}

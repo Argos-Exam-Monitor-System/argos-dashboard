@@ -1,9 +1,19 @@
 import { useSyncExternalStore } from 'react'
 import Keycloak from 'keycloak-js'
 import { env } from '@/config/env'
-import { sessionPath } from '@/routes/dashboard'
+import { isLiveSessionPath, sessionPath } from '@/routes/dashboard'
 
 export const loginPath = '/login'
+const returnPathKey = 'argos.authReturnPath'
+
+function restoreReturnPath(storage: Storage) {
+  const path = storage.getItem(returnPathKey)
+  storage.removeItem(returnPathKey)
+  if (!path?.startsWith('/')) return
+
+  const url = new URL(path, window.location.origin)
+  if (url.origin === window.location.origin) window.history.replaceState(null, '', url)
+}
 
 export type SessionStatus =
   | 'checking'
@@ -48,6 +58,7 @@ export function createSession() {
   let client: Keycloak | undefined
   let status: SessionStatus = 'checking'
   let discardTokens = false
+  let renewal: { promise: Promise<void>; forced: boolean } | undefined
   const listeners = new Set<() => void>()
 
   function setStatus(next: SessionStatus) {
@@ -55,27 +66,55 @@ export function createSession() {
     listeners.forEach((listener) => listener())
   }
 
-  async function renew(keycloak: Keycloak) {
-    if (status !== 'authenticated') return
-
-    try {
-      await withTimeout(keycloak.updateToken(-1))
-    } catch {
+  async function accessToken(minValidity = 30): Promise<string | undefined> {
+    const keycloak = client
+    if (status !== 'authenticated' || !keycloak) return
+    const forced = minValidity < 0
+    if (renewal && forced && !renewal.forced) {
+      const previousToken = keycloak.token
+      await renewal.promise
       if (status !== 'authenticated') return
-
-      discardTokens = true
-      await keycloak.clearToken()
-      setStatus('expired')
+      if (previousToken !== keycloak.token) return keycloak.token
+      return accessToken(minValidity)
     }
+    renewal ??= {
+      forced,
+      promise: withTimeout(keycloak.updateToken(minValidity))
+        .then(() => undefined)
+        .catch(async () => {
+          if (status !== 'authenticated') return
+          discardTokens = true
+          await keycloak.clearToken()
+          setStatus('expired')
+        })
+        .finally(() => {
+          renewal = undefined
+        }),
+    }
+    await renewal.promise
+    if (status === 'authenticated') return keycloak.token
   }
 
   async function initialize() {
+    let storage: Storage | undefined
     try {
       const keycloak = new Keycloak(env.keycloak)
       client = keycloak
-      const redirectUri = new URL(sessionPath, window.location.origin).href
+      storage = window.sessionStorage
+      const { origin, pathname, search, hash } = window.location
+      const redirectUri = new URL(sessionPath, origin).href
+      const params = new URLSearchParams(hash.slice(1))
+      const isCallback =
+        pathname === sessionPath &&
+        params.has('state') &&
+        (params.has('code') || params.has('error'))
+      if (!isCallback) {
+        // Mantém a mensagem de indisponibilidade no painel se o Keycloak não responder.
+        await checkAvailability()
+        storage.setItem(returnPathKey, pathname + search + hash)
+      }
 
-      keycloak.onTokenExpired = () => void renew(keycloak)
+      keycloak.onTokenExpired = () => void accessToken(-1)
       const clearLateTokens = () => {
         if (discardTokens) void keycloak.clearToken()
       }
@@ -87,29 +126,34 @@ export function createSession() {
 
       const authenticated = await withTimeout(
         keycloak.init({
-          onLoad: 'check-sso',
+          // No retorno, o adaptador consome o callback sem iniciar outra verificação.
+          onLoad: isCallback ? undefined : 'check-sso',
           flow: 'standard',
           pkceMethod: 'S256',
           responseMode: 'fragment',
           checkLoginIframe: false,
           redirectUri,
-          silentCheckSsoRedirectUri: redirectUri,
         }),
       )
+      if (isCallback) restoreReturnPath(storage)
+      else storage.removeItem(returnPathKey)
       setStatus(authenticated ? 'authenticated' : 'anonymous')
     } catch {
+      storage?.removeItem(returnPathKey)
       discardTokens = true
       await client?.clearToken()
       setStatus('unavailable')
     }
   }
 
-  async function login() {
+  async function login(returnPath?: string) {
     if (!client || !['anonymous', 'expired', 'sign-in-error'].includes(status)) return
 
     setStatus('signing-in')
     try {
       await checkAvailability()
+      if (isLiveSessionPath(returnPath)) sessionStorage.setItem(returnPathKey, returnPath)
+      else sessionStorage.removeItem(returnPathKey)
       await client.login({ prompt: 'login' })
     } catch {
       setStatus('sign-in-error')
@@ -142,6 +186,7 @@ export function createSession() {
     getStatus: () => status,
     getClaims: () => (status === 'authenticated' ? client?.tokenParsed : undefined),
     getAccessToken: () => (status === 'authenticated' ? client?.token : undefined),
+    accessToken,
     subscribe(listener: () => void) {
       listeners.add(listener)
       return () => listeners.delete(listener)

@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import argosLogo from '@/assets/argos.svg'
 import argosLoginIcon from '@/assets/argos-login-icon.svg'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
@@ -8,13 +8,13 @@ import {
   type SessionStatus,
   useSessionStatus,
 } from '@/features/auth/session'
-import { landingPath } from '@/routes/dashboard'
+import { isLiveSessionPath, landingPath } from '@/routes/dashboard'
 
 const errors: Partial<Record<SessionStatus, string>> = {
   expired: 'Sua sessão expirou. Entre novamente para continuar.',
-  unavailable: 'Não foi possível conectar ao Keycloak. Tente novamente.',
-  'sign-in-error': 'Não foi possível abrir o login do Keycloak. Tente novamente.',
-  'sign-out-error': 'Não foi possível encerrar a sessão no Keycloak. Tente novamente.',
+  unavailable: 'Não foi possível conectar ao serviço de autenticação. Tente novamente.',
+  'sign-in-error': 'Não foi possível abrir a página de login. Tente novamente.',
+  'sign-out-error': 'Não foi possível encerrar a sessão. Tente novamente.',
 }
 
 const retryLabels: Partial<Record<SessionStatus, string>> = {
@@ -26,6 +26,7 @@ const retryLabels: Partial<Record<SessionStatus, string>> = {
 export function LoginPage() {
   const status = useSessionStatus()
   const claims = useSessionClaims()
+  const { state } = useLocation()
 
   if (status === 'authenticated') return <Navigate to={landingPath(claims)} replace />
 
@@ -36,6 +37,7 @@ export function LoginPage() {
   function handleAction() {
     if (status === 'unavailable') window.location.reload()
     else if (status === 'sign-out-error') void session.logout()
+    else if (isLiveSessionPath(state?.liveReturnPath)) void session.login(state.liveReturnPath)
     else void session.login()
   }
 
@@ -59,7 +61,9 @@ export function LoginPage() {
           <h1 id="login-heading">Entrar</h1>
           <p>Para professores e coordenadores.</p>
           {error && <EstadoConsulta estado="erro" mensagem={error} />}
-          {isSigningIn && <EstadoConsulta estado="carregando" mensagem="Abrindo o Keycloak…" />}
+          {isSigningIn && (
+            <EstadoConsulta estado="carregando" mensagem="Abrindo a página de login…" />
+          )}
           {isSigningOut ? (
             <EstadoConsulta estado="carregando" mensagem="Encerrando sessão…" />
           ) : (

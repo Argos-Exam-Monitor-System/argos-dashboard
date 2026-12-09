@@ -1,3 +1,32 @@
+import { http } from '@/services/http/cliente'
+
+export async function authorizeConnection(
+  participationId: string,
+  connectionId: string,
+  signal?: AbortSignal,
+) {
+  const endpoint = `/api/v1/participations/${encodeURIComponent(participationId)}/connections/${encodeURIComponent(connectionId)}/authorize`
+  return (await http.post<Connection>(endpoint, undefined, { signal })).data
+}
+
+export function pendingSwitch(item: Participation, connectionId: string) {
+  return (
+    item.status === 'approved' &&
+    item.connections.some(
+      (connection) =>
+        connection.id === connectionId &&
+        connection.awaiting_authorization === true &&
+        connection.status !== 'closed',
+    )
+  )
+}
+
+export const switchErrors: Record<number, string> = {
+  403: 'Você não tem autorização para esta troca.',
+  404: 'O pedido de troca não está mais disponível. Os dados foram atualizados.',
+  409: 'O estado da troca mudou. Confira os dados atualizados antes de tentar novamente.',
+}
+
 export interface InitialState {
   programs?: { name: string; original_name?: string; path?: string; signer?: string }[]
   browser_extensions?: { browser: string; id: string; name?: string }[]
@@ -11,6 +40,7 @@ export interface Connection {
   id: string
   computer: { id: string; hostname: string }
   status: 'online' | 'offline' | 'closed'
+  joined_at?: string
   awaiting_authorization?: boolean
   windows_user: string
   windows_user_mismatch: boolean

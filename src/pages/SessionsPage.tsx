@@ -1,4 +1,5 @@
 import { Link, useOutletContext } from 'react-router-dom'
+import { ActiveSessionCard } from '@/components/molecules/ActiveSessionCard'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { NewSessionForm } from '@/components/organisms/NewSessionForm'
 import { SessionList } from '@/components/organisms/SessionList'
@@ -12,6 +13,10 @@ import '@/pages/SessionWorkflow.css'
 export function SessionsPage() {
   const sessions = useSessions()
   const codes = useOutletContext<Map<string, AccessCode> | null>()
+  const activeSession =
+    sessions.status === 'ready'
+      ? sessions.data.items.find((item) => item.status === 'in_progress')
+      : undefined
 
   async function create(request: SessionCreateRequest) {
     const created = await sessions.create(request)
@@ -25,7 +30,9 @@ export function SessionsPage() {
       <PageHeading
         title="Minhas sessões"
         subtitle="Crie a sessão, mostre o código para a turma e confira cada aluno antes de iniciar."
-      />
+      >
+        {activeSession && <ActiveSessionCard session={activeSession} />}
+      </PageHeading>
       <div className="container sessions-content">
         <div className="session-groups">
           <SessionList sessions={sessions} showWaitingRoom={!env.mockResources} />

@@ -1,6 +1,7 @@
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { ResourceError } from '@/components/molecules/ResourceError'
+import { SessionLink } from '@/components/molecules/SessionLink'
 import { waitingRoomPath } from '@/routes/dashboard'
 import type { useSessions } from '@/services/useSessions'
 
@@ -58,7 +59,21 @@ export function SessionList({
                         <small>{item.class_group}</small>
                       </div>
                       <span className={'session-status ' + item.status}>{labels[item.status]}</span>
-                      {showWaitingRoom && item.status !== 'finished' && (
+                      {item.status === 'finished' && (
+                        <SessionLink
+                          id={item.id}
+                          destination="history"
+                          accessibleLabel={`Consultar histórico de ${item.title}`}
+                        />
+                      )}
+                      {item.status === 'in_progress' && (
+                        <SessionLink
+                          id={item.id}
+                          destination="live"
+                          accessibleLabel={`Acompanhar ao vivo: ${item.title}`}
+                        />
+                      )}
+                      {showWaitingRoom && item.status === 'created' && (
                         <Link
                           className="workflow-link session-room-link"
                           aria-label={`Abrir sala de espera de ${item.title}`}

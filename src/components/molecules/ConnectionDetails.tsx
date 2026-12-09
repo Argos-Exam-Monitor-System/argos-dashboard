@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import argosEye from '@/assets/argos-login-icon.svg'
 import type { Connection, InitialState } from '@/services/participations'
 
@@ -60,12 +61,25 @@ function environmentRows(state: InitialState): [string, string[] | undefined][] 
 export function ConnectionDetails({
   connection,
   onAuthorize,
+  currentHostname,
   busy,
 }: {
   connection: Connection
   onAuthorize?: () => void
+  currentHostname?: string
   busy: boolean
 }) {
+  const [confirming, setConfirming] = useState(false)
+  const authorizeButton = useRef<HTMLButtonElement>(null)
+  const confirmButton = useRef<HTMLButtonElement>(null)
+  const restoreFocus = useRef(false)
+  useEffect(() => {
+    if (confirming) confirmButton.current?.focus()
+    else if (restoreFocus.current) {
+      restoreFocus.current = false
+      authorizeButton.current?.focus()
+    }
+  }, [confirming])
   const awaiting = connection.awaiting_authorization === true && connection.status !== 'closed'
   return (
     <div className="connection-detail">
@@ -109,16 +123,51 @@ export function ConnectionDetails({
       </div>
       {awaiting && onAuthorize && (
         <div className="connection-authorization">
-          <p className="t17-muted">Ao autorizar, a conexão anterior será encerrada.</p>
-          <button
-            type="button"
-            className="login-action"
-            disabled={busy}
-            onClick={onAuthorize}
-            aria-label={`Autorizar troca para ${connection.computer.hostname}`}
-          >
-            Autorizar troca
-          </button>
+          {confirming ? (
+            <>
+              <p>
+                Computador atual: <strong>{currentHostname ?? 'Não informado'}</strong>
+              </p>
+              <p>
+                Novo computador: <strong>{connection.computer.hostname}</strong>
+              </p>
+              <p className="t17-muted">Ao autorizar, a conexão anterior será encerrada.</p>
+              <button
+                ref={confirmButton}
+                type="button"
+                className="login-action"
+                disabled={busy}
+                onClick={() => {
+                  setConfirming(false)
+                  onAuthorize()
+                }}
+              >
+                Confirmar autorização
+              </button>
+              <button
+                type="button"
+                className="t17-secondary"
+                disabled={busy}
+                onClick={() => {
+                  restoreFocus.current = true
+                  setConfirming(false)
+                }}
+              >
+                Cancelar
+              </button>
+            </>
+          ) : (
+            <button
+              ref={authorizeButton}
+              type="button"
+              className="login-action"
+              disabled={busy}
+              onClick={() => setConfirming(true)}
+              aria-label={`Autorizar troca para ${connection.computer.hostname}`}
+            >
+              Autorizar troca
+            </button>
+          )}
         </div>
       )}
     </div>

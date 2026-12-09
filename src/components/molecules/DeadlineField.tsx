@@ -1,7 +1,10 @@
 import { useRef, useState, type ComponentProps } from 'react'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 
-type Props = Pick<ComponentProps<'input'>, 'id' | 'name' | 'aria-invalid' | 'aria-describedby'>
+type Props = Pick<
+  ComponentProps<'input'>,
+  'id' | 'name' | 'aria-invalid' | 'aria-describedby' | 'defaultValue'
+>
 
 const monthName = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' })
 const fullDate = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'full' })
@@ -16,6 +19,22 @@ function localValue(date: Date) {
 }
 
 export function DeadlineField(props: Props) {
+  return (
+    <DateTimeField
+      {...props}
+      required
+      title="Escolher horário-limite"
+      triggerLabel="Abrir calendário do horário-limite"
+    />
+  )
+}
+
+export function DateTimeField({
+  title,
+  triggerLabel,
+  required,
+  ...props
+}: Props & { title: string; triggerLabel: string; required?: boolean }) {
   const input = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [selected, setSelected] = useState<Date>()
@@ -26,7 +45,7 @@ export function DeadlineField(props: Props) {
   function open() {
     const date = input.current?.value
       ? new Date(input.current.value)
-      : new Date(Date.now() + 3_600_000)
+      : new Date(Date.now() + (required ? 3_600_000 : 0))
     setSelected(date)
     setMonth(new Date(date.getFullYear(), date.getMonth(), 1))
     setTime(localValue(date).slice(11))
@@ -51,11 +70,11 @@ export function DeadlineField(props: Props) {
   return (
     <>
       <div className="date-field-control">
-        <input {...props} ref={input} required type="datetime-local" />
+        <input {...props} ref={input} required={required} type="datetime-local" />
         <button
           type="button"
           className="calendar-trigger"
-          aria-label="Abrir calendário do horário-limite"
+          aria-label={triggerLabel}
           aria-haspopup="dialog"
           onClick={open}
         >
@@ -63,7 +82,7 @@ export function DeadlineField(props: Props) {
         </button>
       </div>
       <dialog className="calendar-dialog" ref={dialog} aria-labelledby={headingId}>
-        <h3 id={headingId}>Escolher horário-limite</h3>
+        <h3 id={headingId}>{title}</h3>
         {month && selected && (
           <>
             <div className="calendar-navigation">

@@ -52,12 +52,14 @@ function renderRoom({
   owner,
   knownCode,
   pendingSwap = false,
-  conflict = false,
+  authorizationError,
+  status = assessment.status,
 }: {
   owner: boolean
   knownCode?: AccessCode
   pendingSwap?: boolean
-  conflict?: boolean
+  authorizationError?: 403 | 404 | 409
+  status?: AssessmentSession['status']
 }) {
   const initialCodes = knownCode ? new Map([[assessment.id, knownCode]]) : new Map()
   let participantStatus = pendingSwap ? 'approved' : participation.status
@@ -69,7 +71,7 @@ function renderRoom({
         data = { items: owner ? [assessment] : [] }
         break
       case endpoint:
-        data = assessment
+        data = { ...assessment, status }
         break
       case `${endpoint}/participations`:
         data = [{ ...participation, status: participantStatus, connections }]
@@ -87,11 +89,11 @@ function renderRoom({
         participantStatus = 'approved'
         break
       case authorizePath:
-        if (conflict)
+        if (authorizationError)
           throw new AxiosError('Conflito', undefined, config, undefined, {
             config,
             data: {},
-            status: 409,
+            status: authorizationError,
             statusText: 'Conflict',
             headers: {},
           })
@@ -171,7 +173,14 @@ describe('Sala de espera', () => {
     const authorize = await screen.findByRole('button', { name: 'Autorizar troca para LAB-02' })
     expect(screen.getByText('Aguardando autorização')).toBeVisible()
     expect(screen.queryByRole('button', { name: 'Autorizar troca para LAB-01' })).toBeNull()
-    await user.dblClick(authorize)
+    await user.click(authorize)
+    expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+    expect(screen.getByText('Computador atual:')).toHaveTextContent('LAB-01')
+    expect(screen.getByRole('button', { name: 'Confirmar autorização' })).toHaveFocus()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.getByRole('button', { name: 'Autorizar troca para LAB-02' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    await user.dblClick(screen.getByRole('button', { name: 'Confirmar autorização' }))
     expect(await screen.findByText('Troca de computador autorizada.')).toBeVisible()
     expect(await screen.findByText('Conexão encerrada')).toBeVisible()
     expect(screen.getByText('Aluno de teste')).toBeVisible()
@@ -191,12 +200,34 @@ describe('Sala de espera', () => {
 
   it('oferece atualização da sala quando uma autorização recebe 409', async () => {
     const user = userEvent.setup()
-    renderRoom({ owner: true, pendingSwap: true, conflict: true })
+    renderRoom({ owner: true, pendingSwap: true, authorizationError: 409 })
     await user.click(await screen.findByRole('button', { name: 'Autorizar troca para LAB-02' }))
-    expect(await screen.findByText(/O estado mudou/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Confirmar autorização' }))
+    expect(await screen.findByText(/O estado da troca mudou/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Atualizar sala' }))
     expect(await screen.findByText('Aguardando autorização')).toBeVisible()
-    expect(screen.queryByText(/O estado mudou/)).toBeNull()
+    expect(screen.queryByText(/O estado da troca mudou/)).toBeNull()
+  })
+
+  it.each([
+    [403, 'Você não tem autorização para esta troca.'],
+    [404, 'O pedido de troca não está mais disponível.'],
+  ] as const)(
+    'trata a resposta %s de autorização sem assumir sucesso',
+    async (authorizationError, message) => {
+      const user = userEvent.setup()
+      renderRoom({ owner: true, pendingSwap: true, authorizationError })
+      await user.click(await screen.findByRole('button', { name: 'Autorizar troca para LAB-02' }))
+      await user.click(screen.getByRole('button', { name: 'Confirmar autorização' }))
+      expect(await screen.findByText(message, { exact: false })).toBeVisible()
+      expect(screen.queryByText('Troca de computador autorizada.')).toBeNull()
+    },
+  )
+
+  it('não autoriza troca em sessão finalizada', async () => {
+    renderRoom({ owner: true, pendingSwap: true, status: 'finished' })
+    expect(await screen.findByText('Aguardando autorização')).toBeVisible()
+    expect(screen.queryByRole('button', { name: /Autorizar troca/ })).toBeNull()
   })
 
   it('cancela após confirmação e retira o código da sala finalizada', async () => {
