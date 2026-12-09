@@ -10,7 +10,12 @@ import { WaitingRoomHeader } from '@/components/organisms/WaitingRoomHeader'
 import { env } from '@/config/env'
 import { liveSessionPath, waitingRoomPreviewPath } from '@/routes/dashboard'
 import { http } from '@/services/http/cliente'
-import type { Participation } from '@/services/participations'
+import {
+  authorizeConnection,
+  pendingSwitch,
+  switchErrors,
+  type Participation,
+} from '@/services/participations'
 import {
   getOwnTeacherId,
   sessionsEndpoint,
@@ -188,6 +193,7 @@ function WaitingRoom({ id }: { id: string }) {
   const active = current && current.status !== 'finished'
   const canConduct = active && details.status === 'ready' && details.data.isOwner
   const entries = participations.status === 'ready' ? participations.data : []
+  const mayAuthorize = canConduct
   const pendingCount = entries.filter(({ status }) => status === 'pending').length
   const approvedCount = entries.filter(({ status }) => status === 'approved').length
   const rejectedCount = entries.filter(({ status }) => status === 'rejected').length
@@ -207,6 +213,14 @@ function WaitingRoom({ id }: { id: string }) {
 
   async function act(action: RoomAction) {
     if (acting.current || !canConduct || !current) return
+    if (
+      action.name === 'authorize' &&
+      (!mayAuthorize ||
+        !entries.some(
+          (item) => item.id === action.participation && pendingSwitch(item, action.connection),
+        ))
+    )
+      return
     acting.current = true
     setBusy(true)
     setNotice('')
@@ -236,7 +250,7 @@ function WaitingRoom({ id }: { id: string }) {
       } else if ('participation' in action) {
         const participantPath = `/api/v1/participations/${action.participation}`
         if (action.name === 'authorize') {
-          await http.post(`${participantPath}/connections/${action.connection}/authorize`)
+          await authorizeConnection(action.participation, action.connection)
           setNotice('Troca de computador autorizada.')
         } else {
           await http.post(`${participantPath}/${action.name}`)
@@ -246,6 +260,14 @@ function WaitingRoom({ id }: { id: string }) {
       }
     } catch (error) {
       const response = isAxiosError<{ detail?: string }>(error) ? error.response : undefined
+      if (action.name === 'authorize' && response && switchErrors[response.status]) {
+        if (response.status === 404 || response.status === 409) {
+          details.reload()
+          participations.reload()
+        }
+        setFailure(switchErrors[response.status])
+        return
+      }
       setFailure(
         response?.status === 409
           ? 'O estado mudou. Atualize a sala de espera e tente novamente.'
@@ -429,8 +451,11 @@ function WaitingRoom({ id }: { id: string }) {
                   canDecide={Boolean(canConduct)}
                   busy={busy}
                   onDecide={(participation, name) => void act({ name, participation })}
-                  onAuthorize={(participation, connection) =>
-                    void act({ name: 'authorize', participation, connection })
+                  onAuthorize={
+                    mayAuthorize
+                      ? (participation, connection) =>
+                          void act({ name: 'authorize', participation, connection })
+                      : undefined
                   }
                 />
               ) : (

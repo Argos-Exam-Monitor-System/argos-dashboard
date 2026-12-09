@@ -1,7 +1,7 @@
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { ResourceError } from '@/components/molecules/ResourceError'
-import { liveSessionPath, waitingRoomPath } from '@/routes/dashboard'
+import { historySessionPath, liveSessionPath, waitingRoomPath } from '@/routes/dashboard'
 import type { useSessions } from '@/services/useSessions'
 
 const labels = { created: 'Criada', in_progress: 'Em andamento', finished: 'Finalizada' }
@@ -58,6 +58,15 @@ export function SessionList({
                         <small>{item.class_group}</small>
                       </div>
                       <span className={'session-status ' + item.status}>{labels[item.status]}</span>
+                      {item.status === 'finished' && (
+                        <Link
+                          className="workflow-link session-room-link"
+                          to={historySessionPath(item.id)}
+                          aria-label={`Consultar histórico de ${item.title}`}
+                        >
+                          Histórico
+                        </Link>
+                      )}
                       {item.status === 'in_progress' && (
                         <Link
                           className="workflow-link session-room-link session-live-link"
