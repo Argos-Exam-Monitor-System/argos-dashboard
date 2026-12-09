@@ -192,19 +192,32 @@ describe('Navegação do dashboard', () => {
     }
   })
 
-  it('oferece o login Keycloak no acesso anônimo por URL', async () => {
-    vi.mocked(useSessionStatus).mockReturnValue('anonymous')
-    const { router } = renderRoute('/sessoes')
-    await userEvent.click(await screen.findByRole('button', { name: 'Entrar' }))
-    expect(router.state.location.pathname).toBe('/login')
-    expect(session.login).toHaveBeenCalledOnce()
+  it.each(['/', '/login', '/sessoes', '/relatorios?sessao=exemplo#pedidos'])(
+    'abre o login do Keycloak automaticamente no acesso anônimo a %s',
+    (path) => {
+      vi.mocked(useSessionStatus).mockReturnValue('anonymous')
+      renderRoute(path)
+      expect(screen.getByRole('status')).toHaveTextContent('Abrindo o login do Keycloak')
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+      expect(session.login).toHaveBeenCalledExactlyOnceWith(path)
+    },
+  )
+
+  it('mantém a rota solicitada ao tentar novamente após falha no login', async () => {
+    vi.mocked(useSessionStatus).mockReturnValue('sign-in-error')
+    const path = '/sessoes/demonstracao/ao-vivo'
+    renderRoute(path)
+    expect(session.login).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Tentar novamente' }))
+    expect(session.login).toHaveBeenCalledExactlyOnceWith(path)
   })
   it('volta ao login com uma mensagem quando a sessão expira', async () => {
     vi.mocked(useSessionStatus).mockReturnValue('expired')
-    const { router } = renderRoute('/relatorios')
+    renderRoute('/relatorios')
     expect(await screen.findByRole('alert')).toHaveTextContent('Sua sessão expirou.')
-    expect(router.state.location.pathname).toBe('/login')
     expect(screen.queryByRole('navigation')).toBeNull()
+    await userEvent.click(screen.getByRole('button', { name: 'Entrar novamente' }))
+    expect(session.login).toHaveBeenCalledExactlyOnceWith('/relatorios')
   })
 })
 

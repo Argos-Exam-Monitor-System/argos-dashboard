@@ -11,39 +11,35 @@ usar o access token nas chamadas autorizadas à API Spring.
 
 - Integrar `keycloak-js` ao React Router existente. Usar o client público
   `argos-dashboard`, no realm `argos-dev`, com Authorization Code e PKCE `S256`.
-- Na página pública `/login`, adicionar a ação **Entrar** para abrir a tela do
-  Keycloak. O usuário digita a senha no Keycloak e, após o login, retorna a
-  `/sessoes`.
-- Aguardar a verificação da sessão antes de renderizar as rotas internas. Se
-  alguém abrir uma rota protegida sem sessão válida, redirecionar para `/login`.
-  Se já estiver autenticado e abrir `/login`, redirecionar para `/sessoes`.
-- Verificar a sessão SSO na janela principal com `check-sso`. O Keycloak usa
-  `prompt=none` e retorna para `/sessoes`, a URL já cadastrada. Antes de montar o
-  roteador, restaurar o endereço aberto na aba, com parâmetros e fragmento.
-  Usar o armazenamento da aba para o endereço de retorno e manter os tokens em memória.
-- Trocar a navegação provisória de **Sair** pelo logout do Keycloak. Encerrar a
-  sessão local e retornar a `/login`.
-- Tentar renovar o token quando necessário. Se a renovação falhar, limpar a
-  sessão local e exibir em `/login` uma mensagem para entrar novamente.
-  Se o Keycloak estiver indisponível, mostrar uma mensagem de erro com opção
-  de tentar novamente.
+- Ao abrir uma rota do dashboard sem sessão, iniciar automaticamente o fluxo
+  de autorização do Keycloak. O realm fornece a tela e as opções de login.
+- Aproveitar a sessão SSO existente quando disponível. Usar o retorno cadastrado
+  em `/sessoes` e restaurar a rota solicitada com parâmetros e fragmento antes
+  de montar o roteador. Guardar a rota no armazenamento da aba e os tokens em
+  memória. A raiz e `/login` levam usuários autenticados a `/sessoes` ou
+  `/acesso-negado`, conforme o papel.
+- A ação **Sair** encerra a sessão no Keycloak. O retorno cadastrado em
+  `/login` inicia um novo acesso pelo Keycloak.
+- Quando a renovação do token falhar, limpar a sessão, informar a expiração
+  e oferecer a opção de entrar novamente. Se houver falha no fluxo de login,
+  mostrar uma mensagem com opção de tentar novamente.
 
 ## Configuração local
 
-| Parâmetro                 | Valor de desenvolvimento                    |
-| ------------------------- | ------------------------------------------- |
-| `VITE_KEYCLOAK_URL`       | `http://localhost:8080`                     |
-| `VITE_KEYCLOAK_REALM`     | `argos-dev`                                 |
-| `VITE_KEYCLOAK_CLIENT_ID` | `argos-dashboard`                           |
-| Retorno após login        | `http://localhost:5173/sessoes`             |
-| Retorno após logout       | `http://localhost:5173/login`               |
-| Web Origin                | `http://localhost:5173`                     |
-| Conta de teste            | `aplicador-teste`, com o perfil `Aplicador` |
+| Parâmetro                 | Valor de desenvolvimento               |
+| ------------------------- | -------------------------------------- |
+| `VITE_KEYCLOAK_URL`       | `http://localhost:8081`                |
+| `VITE_KEYCLOAK_REALM`     | `argos-dev`                            |
+| `VITE_KEYCLOAK_CLIENT_ID` | `argos-dashboard`                      |
+| Retorno após login        | `http://localhost:5173/sessoes`        |
+| Retorno após logout       | `http://localhost:5173/login`          |
+| Web Origin                | `http://localhost:5173`                |
+| Conta de teste            | `professor-a`, com o papel `professor` |
 
 Documentar os valores públicos em `.env.example` e autorizar os retornos nos
 campos correspondentes do client no Keycloak. Manter os tokens em memória e
-credenciais fora do código e das variáveis `VITE_*`. O login institucional pelo
-SUAP fica para a etapa de integração institucional.
+credenciais fora do código e das variáveis `VITE_*`. A integração com o SUAP
+segue a configuração do Keycloak de cada ambiente.
 
 ## Integração com a API Spring
 
@@ -56,15 +52,13 @@ Validar a chamada contra o endpoint real para concluir a issue #2.
 
 ## Critérios de aceite
 
-- [ ] Sem sessão, abrir `/sessoes` diretamente leva a `/login`.
-- [ ] Entrar como `aplicador-teste` no Keycloak leva a `/sessoes`.
-- [ ] Recarregar uma rota direta com sessão válida mantém o acesso e preserva
-      seu endereço completo. A verificação sem sessão volta ao fluxo de login
-      do dashboard.
-- [ ] Clicar em **Sair** retorna a `/login`. Abrir `/sessoes` em seguida exige
-      novo login.
-- [ ] Se a sessão expirar e a renovação falhar, o usuário volta a `/login` e
-      recebe uma mensagem clara.
+- [ ] Sem sessão, abrir `/login` ou `/sessoes` leva direto ao Keycloak.
+- [ ] Autenticar pelo tema do Keycloak local a partir de `/login` abre `/sessoes`.
+- [ ] Abrir ou recarregar uma rota direta preserva seu endereço completo e
+      reaproveita uma sessão SSO válida.
+- [ ] Clicar em **Sair** encerra a sessão e volta ao login do Keycloak.
+- [ ] Uma sessão expirada ou falha no acesso apresenta uma mensagem e uma opção
+      de recuperação.
 - [ ] `npm run build`, `npm run lint`, `npm run format:check` e `npm test` passam.
 - [ ] Uma chamada real ao endpoint protegido do Spring funciona com o access
       token do aplicador. Este critério depende da entrega do backend.

@@ -1,5 +1,4 @@
 import type { KeycloakTokenParsed } from 'keycloak-js'
-import { matchPath } from 'react-router-dom'
 
 export const sessionPath = '/sessoes'
 export const deniedPath = '/acesso-negado'
@@ -26,14 +25,6 @@ export function waitingRoomPath(id: string) {
 
 export function liveSessionPath(id: string) {
   return `/sessoes/${encodeURIComponent(id)}/ao-vivo`
-}
-
-export function isLiveSessionPath(path: unknown): path is string {
-  return (
-    typeof path === 'string' &&
-    /^\/sessoes\/[^/?#\\]+\/ao-vivo$/.test(path) &&
-    Boolean(matchPath(liveSessionRoute, path))
-  )
 }
 
 export const dashboardRoutes = [
