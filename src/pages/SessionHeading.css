@@ -1,0 +1,62 @@
+.session-heading-inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding-block: clamp(24px, 4vw, 32px);
+}
+
+.session-heading-context {
+  flex: 1 1 320px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.session-heading-context .session-heading-caption {
+  margin: 0 0 10px;
+}
+
+.page-heading .session-heading-title {
+  margin: 4px 0;
+  font-size: clamp(28px, 4vw, 40px);
+  line-height: 1.12;
+  font-weight: 500;
+}
+
+.session-heading-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-block-end: 10px;
+  color: var(--pergaminho);
+  font-size: 14px;
+}
+
+.session-heading-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 2px 9px;
+  border: 1px solid var(--tinta-suave);
+  border-radius: 99px;
+  color: var(--papiro);
+}
+
+.session-heading-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 28px;
+  margin: 15px 0 0;
+}
+
+.session-heading-meta dt {
+  color: var(--pergaminho);
+  font-size: 13px;
+}
+
+.session-heading-meta dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}

@@ -151,6 +151,35 @@ describe('Navegação do dashboard', () => {
     await user.click(activeCard)
     expect(router.state.location.pathname).toBe('/sessoes/demonstracao/ao-vivo')
   })
+  it('permite alternar o som e expandir o estado da conexão ao vivo', async () => {
+    const close = vi.fn().mockResolvedValue(undefined)
+    const resume = vi.fn().mockResolvedValue(undefined)
+    vi.stubGlobal(
+      'AudioContext',
+      class {
+        state = 'running'
+        resume = resume
+        close = close
+      },
+    )
+    try {
+      const user = userEvent.setup()
+      renderRoute('/sessoes/demonstracao/ao-vivo')
+      const enable = await screen.findByRole('button', { name: 'Habilitar som dos alertas' })
+      await user.click(enable)
+      expect(resume).toHaveBeenCalledOnce()
+      await user.click(await screen.findByRole('button', { name: 'Desabilitar som dos alertas' }))
+      expect(close).toHaveBeenCalledOnce()
+      expect(screen.getByRole('button', { name: 'Habilitar som dos alertas' })).toBeEnabled()
+      const summary = screen.getByText('Acompanhamento ao vivo').closest('summary')!
+      expect(summary.parentElement).not.toHaveAttribute('open')
+      await user.click(summary)
+      expect(summary.parentElement).toHaveAttribute('open')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
   it('oferece o login Keycloak no acesso anônimo por URL', async () => {
     vi.mocked(useSessionStatus).mockReturnValue('anonymous')
     const { router } = renderRoute('/sessoes')

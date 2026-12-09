@@ -1,10 +1,12 @@
 ﻿import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
+import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
 import { DeadlineField } from '@/components/molecules/DeadlineField'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
+import { SessionLink } from '@/components/molecules/SessionLink'
 import { LiveActivity } from '@/components/organisms/LiveActivity'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { env } from '@/config/env'
@@ -25,11 +27,12 @@ import {
   type Snapshot,
 } from '@/features/live/model'
 import { watchLive, type ConnectionState } from '@/features/live/watch'
-import { historySessionPath, waitingRoomPath } from '@/routes/dashboard'
+import { waitingRoomPath } from '@/routes/dashboard'
 import { authorizeConnection, pendingSwitch, switchErrors } from '@/services/participations'
 import { findMockSession, type AccessCode, type AssessmentSession } from '@/services/sessions'
 import { useDashboardIdentity, useSessionAccess } from '@/services/useSessionAccess'
 import './LiveSessionPage.css'
+import './SessionHeading.css'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const time = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
@@ -222,18 +225,34 @@ function LiveContent({
 
   useEffect(
     () => () => {
-      if (audio.current) void audio.current.close()
+      const context = audio.current
+      audio.current = null
+      if (context) void context.close()
     },
     [],
   )
 
-  async function enableAudio() {
+  async function toggleAudio() {
+    if (audio.current) {
+      const context = audio.current
+      audio.current = null
+      setAudible(false)
+      void context.close().catch(() => undefined)
+      return
+    }
+    let context: AudioContext | undefined
     try {
-      audio.current ??= new AudioContext()
-      await audio.current.resume()
-      setAudible(audio.current.state === 'running')
+      context = new AudioContext()
+      audio.current = context
+      await context.resume()
+      if (audio.current !== context) return
+      if (context.state !== 'running') throw new Error()
+      setAudible(true)
     } catch {
-      setFailure('O navegador não permitiu habilitar o som.')
+      if (context && audio.current !== context) return
+      audio.current = null
+      if (context) void context.close().catch(() => undefined)
+      if (!lifetime.current?.signal.aborted) setFailure('O navegador não permitiu habilitar o som.')
     }
   }
 
@@ -379,8 +398,8 @@ function LiveContent({
         <div className="container">
           <div className="live-header-row">
             <div>
-              <div className="live-caption">
-                <span className="live-caption-status">
+              <div className="session-heading-caption">
+                <span className="session-heading-status">
                   {running && <span className="live-dot" data-alert="true" />}
                   {labels[assessment.status]}
                 </span>
@@ -393,8 +412,8 @@ function LiveContent({
                   </span>
                 )}
               </div>
-              <h1>{assessment.title}</h1>
-              <dl className="live-session-meta">
+              <h1 className="session-heading-title">{assessment.title}</h1>
+              <dl className="session-heading-meta">
                 <div>
                   <dt>Turma</dt>
                   <dd>{assessment.class_group}</dd>
@@ -463,9 +482,7 @@ function LiveContent({
         <div className="live-toolbar">
           <BackToSessions />
           {assessment.status === 'finished' && (
-            <Link className="workflow-link" to={historySessionPath(id)}>
-              Consultar histórico
-            </Link>
+            <SessionLink id={id} destination="history" label="Consultar histórico" />
           )}
           {assessment.status === 'created' && (
             <Link className="workflow-link" to={waitingRoomPath(id)}>
@@ -493,23 +510,18 @@ function LiveContent({
                 </button>
               </div>
             )}
-            <button
-              className="t17-secondary live-audio-control"
-              type="button"
-              disabled={audible}
-              onClick={() => void enableAudio()}
-            >
-              {audible ? 'Som habilitado' : 'Habilitar som dos alertas'}
-            </button>
+            {running && (
+              <button
+                type="button"
+                className="t17-secondary icon-action live-audio-control"
+                onClick={() => void toggleAudio()}
+              >
+                <InterfaceIcon name={audible ? 'volume' : 'mute'} />
+                {audible ? 'Desabilitar som dos alertas' : 'Habilitar som dos alertas'}
+              </button>
+            )}
           </div>
         </div>
-        <p role="status" className="live-status">
-          {connection.state === 'retrying'
-            ? 'Conexão perdida. Reconectando e atualizando o estado da sessão…'
-            : connection.state === 'connecting'
-              ? 'Conectando ao acompanhamento ao vivo…'
-              : 'Acompanhamento conectado.'}
-        </p>
         {success && <p role="status">{success}</p>}
         {failure && <p role="alert">{failure}</p>}
         {running && switches.length > 0 && (
@@ -582,6 +594,32 @@ function LiveContent({
           busy={controlsDisabled}
           review={(eventId) => void act({ kind: 'review', eventId })}
         />
+        {running && (
+          <details className="live-connection">
+            <summary>
+              <span>Acompanhamento ao vivo</span>
+              <span
+                className="live-connection-state"
+                data-connected={connection.state === 'live'}
+                role="status"
+              >
+                {connection.state === 'live'
+                  ? 'Conectado'
+                  : connection.state === 'retrying'
+                    ? 'Reconectando'
+                    : 'Conectando'}
+              </span>
+              <InterfaceIcon name="down" />
+            </summary>
+            <p>
+              {connection.state === 'live'
+                ? 'Os eventos da sessão são atualizados em tempo real.'
+                : connection.state === 'retrying'
+                  ? 'A conexão foi interrompida. Estamos reconectando e atualizando o estado da sessão.'
+                  : 'Aguardando a conexão para receber os eventos da sessão.'}
+            </p>
+          </details>
+        )}
       </div>
     </>
   )
