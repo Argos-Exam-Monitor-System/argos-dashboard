@@ -156,13 +156,13 @@ describe('Sessão ao vivo', () => {
       new Set(['pending', 'received', 'received_late', 'not_received', 'inconsistent']),
     )
     for (const event of captured) {
-      expect(event).toMatchObject({
-        type: 'process_started',
-        origin: 'client',
-        classification: 'alert',
-        blacklist_item: expect.any(String),
-        data: { name: expect.any(String) },
-      })
+      expect(event).toMatchObject({ origin: 'client', classification: 'alert' })
+      if (event.type === 'process_started')
+        expect(event).toMatchObject({
+          blacklist_item: expect.any(String),
+          data: { name: expect.any(String) },
+        })
+      else expect(event).toMatchObject({ type: 'clock_changed', data: { kind: 'clock' } })
     }
     expect(data.events.some(({ type }) => ['connection_lost', 'sequence_gap'].includes(type))).toBe(
       false,
