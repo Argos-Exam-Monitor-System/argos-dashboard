@@ -5,6 +5,7 @@ import { sessionPath } from '@/routes/dashboard'
 
 export const loginPath = '/login'
 const returnPathKey = 'argos.authReturnPath'
+const signedOutKey = 'argos.signedOut'
 
 function restoreReturnPath(storage: Storage) {
   const path = storage.getItem(returnPathKey)
@@ -24,6 +25,7 @@ export type SessionStatus =
   | 'signing-in'
   | 'sign-in-error'
   | 'signing-out'
+  | 'signed-out'
   | 'sign-out-error'
 
 const timeoutMs = 12_000
@@ -130,8 +132,14 @@ export function createSession() {
       )
       if (isCallback) restoreReturnPath(storage)
       else storage.removeItem(returnPathKey)
-      if (authenticated) setStatus('authenticated')
-      else setStatus(isCallback ? 'sign-in-error' : 'anonymous')
+      if (authenticated) {
+        storage.removeItem(signedOutKey)
+        setStatus('authenticated')
+      } else if (isCallback) {
+        setStatus('sign-in-error')
+      } else {
+        setStatus(storage.getItem(signedOutKey) ? 'signed-out' : 'anonymous')
+      }
     } catch {
       if (isCallback && storage) restoreReturnPath(storage)
       discardTokens = true
@@ -141,7 +149,7 @@ export function createSession() {
   }
 
   async function login(returnPath: string) {
-    if (!client || !['anonymous', 'expired', 'sign-in-error'].includes(status)) return
+    if (!client || !['anonymous', 'expired', 'signed-out', 'sign-in-error'].includes(status)) return
 
     setStatus('signing-in')
     try {
@@ -157,14 +165,19 @@ export function createSession() {
     if (!client || (status !== 'authenticated' && status !== 'sign-out-error')) return
 
     setStatus('signing-out')
+    let storage: Storage | undefined
     try {
       await checkAvailability()
+      // O SUAP pode continuar autenticado após o retorno do logout do Keycloak.
+      storage = window.sessionStorage
+      storage.setItem(signedOutKey, '1')
       await client.logout({
         // O POST mantém o ID token fora da URL. Sem token, o Keycloak pode pedir confirmação.
         logoutMethod: client.idToken ? 'POST' : 'GET',
         redirectUri: new URL(loginPath, window.location.origin).href,
       })
     } catch {
+      storage?.removeItem(signedOutKey)
       setStatus('sign-out-error')
     } finally {
       discardTokens = true
