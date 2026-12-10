@@ -530,6 +530,11 @@ describe('T30 em modo API com transporte simulado', () => {
     const user = userEvent.setup()
     const picker = screen.getByRole('navigation', { name: 'Sessões' })
     const teacher = await within(picker).findByRole('combobox', { name: 'Professor' })
+    for (const assessment of [historicalSession, recentSession]) {
+      expect(
+        within(picker).getByRole('link', { name: new RegExp(assessment.title) }),
+      ).toHaveTextContent(assessment.teacher.name)
+    }
     expect(
       within(teacher)
         .getAllByRole('option')
@@ -561,9 +566,9 @@ describe('T30 em modo API com transporte simulado', () => {
     ownSession = true
     renderRoute(`/relatorios?professor=${recentSession.teacher.id}`, ['professor'], principalId)
     const picker = screen.getByRole('navigation', { name: 'Sessões' })
-    expect(
-      await within(picker).findByRole('link', { name: /Sessão finalizada de teste/ }),
-    ).toBeVisible()
+    const item = await within(picker).findByRole('link', { name: /Sessão finalizada de teste/ })
+    expect(item).toBeVisible()
+    expect(item).not.toHaveTextContent(historicalSession.teacher.name)
     expect(within(picker).queryByRole('combobox', { name: 'Professor' })).toBeNull()
     expect(calls.some(({ url }) => url === '/api/v1/coordination/sessions')).toBe(false)
   })
@@ -816,6 +821,9 @@ describe('T30 em modo API com transporte simulado', () => {
     const user = userEvent.setup()
     renderRoute(`/sessoes/${finishedId}/ao-vivo`, [role], principalId)
     expect(await screen.findByText('Conectado', { exact: true })).toBeVisible()
+    expect(screen.getByText('Professor responsável').nextElementSibling).toHaveTextContent(
+      historicalSession.teacher.name,
+    )
     expect(screen.getByRole('heading', { name: 'Conexão simultânea' })).toBeVisible()
     if (owns) {
       const end = await screen.findByRole('button', { name: 'Finalizar sessão' })
@@ -865,6 +873,9 @@ describe('T30 em modo API com transporte simulado', () => {
     const user = userEvent.setup()
     renderRoute(`/sessoes/${finishedId}/espera`, ['coordenador'], principalId)
     expect(await screen.findByText('ABC123')).toBeVisible()
+    expect(screen.getByText('Professor responsável').nextElementSibling).toHaveTextContent(
+      historicalSession.teacher.name,
+    )
     const posts = () =>
       calls.filter(({ url, method }) => url?.endsWith('/code') && method === 'post')
     await user.click(screen.getByRole('button', { name: 'Trocar código' }))

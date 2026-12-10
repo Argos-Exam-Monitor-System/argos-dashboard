@@ -251,6 +251,9 @@ describe('Sala de espera', () => {
   it('CT-092 · mantém a sessão alheia em consulta', async () => {
     renderRoom({ owner: false, knownCode })
     expect(await screen.findByText('Aluno de teste')).toBeVisible()
+    expect(screen.getByText('Professor responsável').nextElementSibling).toHaveTextContent(
+      assessment.teacher.name,
+    )
     expect(screen.queryByRole('button', { name: /Iniciar sessão/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cancelar sessão' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Gerar novo código' })).toBeNull()

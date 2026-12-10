@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { AssessmentSession } from '@/services/sessions'
+import '@/pages/SessionHeading.css'
 
 const sessionLabels = { created: 'Criada', in_progress: 'Em andamento', finished: 'Finalizada' }
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
@@ -10,7 +11,10 @@ export function WaitingRoomHeader({
   codeControls,
   children,
 }: {
-  session: Pick<AssessmentSession, 'title' | 'class_group' | 'deadline' | 'status' | 'started_at'>
+  session: Pick<
+    AssessmentSession,
+    'title' | 'class_group' | 'deadline' | 'status' | 'started_at' | 'teacher'
+  >
   code?: string
   codeControls?: ReactNode
   children?: ReactNode
@@ -29,6 +33,14 @@ export function WaitingRoomHeader({
             Turma {session.class_group} · Horário-limite{' '}
             {dateTime.format(new Date(session.deadline))}
           </p>
+          {session.teacher?.name && (
+            <dl className="session-heading-meta">
+              <div>
+                <dt>Professor responsável</dt>
+                <dd>{session.teacher.name}</dd>
+              </div>
+            </dl>
+          )}
           {children}
         </div>
         {(code || codeControls) && (

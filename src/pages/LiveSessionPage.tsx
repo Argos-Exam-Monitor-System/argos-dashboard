@@ -441,6 +441,12 @@ function LiveContent({
                     </time>
                   </dd>
                 </div>
+                {assessment.teacher?.name && (
+                  <div>
+                    <dt>Professor responsável</dt>
+                    <dd>{assessment.teacher.name}</dd>
+                  </div>
+                )}
                 {visibleCode && (
                   <div>
                     <dt>Código de ingresso</dt>

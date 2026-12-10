@@ -125,6 +125,7 @@ export function WaitingRoomPage() {
             class_group: 'INF-3A',
             status: 'created',
             deadline: exampleDeadline,
+            teacher: { id: 'professor-demo', name: 'Professor de demonstração' },
           }}
           code="DEMO24"
         />
