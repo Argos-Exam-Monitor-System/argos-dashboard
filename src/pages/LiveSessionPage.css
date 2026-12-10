@@ -307,7 +307,15 @@
   border-radius: 8px;
 }
 .live-timeline {
+  max-block-size: min(46rem, 82dvh);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scroll-padding-block: 8px;
   padding: 8px;
+}
+.live-timeline:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 2px;
 }
 .live-event {
   display: grid;
@@ -416,13 +424,79 @@
   background: var(--tinta);
   color: var(--papiro);
 }
-.live-evidence img {
+.live-evidence-preview {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: zoom-in;
+}
+.live-evidence-preview img {
   display: block;
   width: 100%;
   border-radius: 4px;
 }
+.live-evidence-preview span {
+  font-size: 0.875rem;
+  text-decoration: underline;
+}
 .live-evidence p {
   margin: 0;
+}
+
+.live-evidence-dialog {
+  inline-size: min(90rem, calc(100vw - 24px));
+  block-size: calc(100dvh - 24px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--tinta-suave);
+  border-radius: 8px;
+  background: var(--tinta);
+  color: var(--papiro);
+}
+.live-evidence-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.live-evidence-dialog::backdrop {
+  background: rgb(22 15 8 / 80%);
+}
+.live-evidence-dialog-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px;
+  border-block-end: 1px solid var(--tinta-suave);
+}
+.t17-secondary.live-evidence-close {
+  flex: none;
+  inline-size: 44px;
+  min-block-size: 44px;
+  color: var(--papiro);
+  border-color: var(--pergaminho-suave);
+}
+.t17-secondary.live-evidence-close:hover {
+  color: var(--tinta);
+  background: var(--papiro);
+}
+.live-evidence-dialog > img {
+  flex: 1 1 0;
+  min-block-size: 0;
+  object-fit: scale-down;
+  zoom: 1.25;
+}
+.live-evidence-preview:focus-visible,
+.live-evidence-dialog :focus-visible {
+  outline: 2px solid var(--ouro);
+  outline-offset: 2px;
 }
 
 @media (min-width: 1200px) {

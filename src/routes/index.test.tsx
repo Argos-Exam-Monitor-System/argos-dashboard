@@ -173,7 +173,24 @@ describe('Navegação do dashboard', () => {
   it('nega acesso a conta sem papel autorizado em Sessões', async () => {
     renderRoute('/sessoes', ['offline_access'])
     expect(await screen.findByRole('heading', { name: 'Acesso negado' })).toBeVisible()
+    expect(document.title).toBe('Acesso negado | ARGOS Dashboard')
     expect(screen.queryByRole('banner')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['/sessoes', 'Minhas sessões'],
+    ['/presets', 'Presets'],
+    ['/relatorios', 'Relatórios'],
+    ['/coordenacao', 'Histórico institucional'],
+    ['/coordenacao/auditoria', 'Trilha de auditoria'],
+    ['/sessoes/espera', 'Sala de espera'],
+    ['/sessoes/demonstracao/ao-vivo', 'Sessão ao vivo'],
+    ['/sessoes/demonstracao/historico', 'Histórico da sessão'],
+  ])('atualiza o título original no acesso direto a %s', async (path, title) => {
+    document.title = 'ARGOS Dashboard'
+    renderRoute(path, ['coordenador'])
+    await waitFor(() => expect(document.title).toBe(`${title} | ARGOS Dashboard`))
+    expect(document.head.querySelectorAll('title')).toHaveLength(1)
   })
 
   it('navega pelos atalhos com foco no conteúdo e mantém a rota antiga de prévia', async () => {
@@ -182,11 +199,14 @@ describe('Navegação do dashboard', () => {
     expect(await screen.findByRole('heading', { name: 'Prova 2 · Redes I' })).toBeVisible()
     expect(screen.getByRole('img', { name: 'Captura de tela associada ao evento' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/sessoes/demonstracao/ao-vivo')
+    expect(document.title).toBe('Sessão ao vivo | ARGOS Dashboard')
     await user.click(screen.getByRole('link', { name: 'Presets' }))
     expect(screen.getByRole('link', { current: 'page', name: 'Presets' })).toBeVisible()
     expect(screen.getByRole('main')).toHaveFocus()
+    expect(document.title).toBe('Presets | ARGOS Dashboard')
     await user.click(screen.getByRole('link', { name: /ARGOS/ }))
     expect(router.state.location.pathname).toBe('/sessoes')
+    expect(document.title).toBe('Minhas sessões | ARGOS Dashboard')
     const activeCard = await screen.findByRole('link', { name: /Acontecendo agora.*Acompanhar/ })
     await user.click(activeCard)
     expect(router.state.location.pathname).toBe('/sessoes/demonstracao/ao-vivo')
@@ -225,6 +245,7 @@ describe('Navegação do dashboard', () => {
     (path) => {
       vi.mocked(useSessionStatus).mockReturnValue('anonymous')
       renderRoute(path)
+      expect(document.title).toBe('Entrar | ARGOS Dashboard')
       expect(screen.getByRole('status')).toHaveTextContent('Abrindo o login do Keycloak')
       expect(screen.queryByRole('button')).not.toBeInTheDocument()
       expect(session.login).toHaveBeenCalledExactlyOnceWith(path)

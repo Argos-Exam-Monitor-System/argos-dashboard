@@ -80,6 +80,38 @@ A referência visual é o protótipo local
 - [x] Na pilha real, verificar os dois papéis e obter rejeição do código antigo e aceite do novo.
 - [ ] Validar os presets com uma revisão da API que entregue paginação e `owned`.
 
+## Complemento · Linha do tempo e títulos das guias
+
+- No Ao vivo e no Histórico, limitar a lista de eventos a 46 rem ou 82% da altura
+  visível, o que for menor. A lista rola quando ultrapassa o limite. Cabeçalho,
+  filtros e detalhes ficam fora da área de rolagem. Todos os eventos continuam
+  acessíveis, inclusive por teclado com foco visível.
+- A navegação do Dashboard atualiza o único título do documento com o nome da
+  rota e a marca ARGOS Dashboard. Conferir a troca entre páginas e o acesso
+  direto, incluindo estados de autenticação e acesso negado.
+
+O teste no Chromium usou 52 eventos sintéticos. A lista rolou com a roda do mouse
+e pelo teclado em 1440 × 900 e 390 × 844 px, com foco visível e seleção do evento
+mais antigo. Os títulos foram conferidos em acesso direto e navegação entre telas.
+Os três intervalos da T41 abaixo do título removido no Ao vivo foram deslocados
+uma linha para manter a seleção anterior.
+
+## Complemento · Ampliação do print
+
+- A miniatura de uma evidência recebida abre um modal no Ao vivo e no Histórico.
+  A imagem é exibida até 25% maior que o tamanho original quando há espaço no modal.
+  A captura inteira se ajusta à área disponível.
+- Fechar pelo X, com rótulo acessível **Fechar print**, ou pela tecla Escape devolve
+  o foco à miniatura. A abertura seleciona o evento para manter o print em análise
+  quando chegam novos alertas no Ao vivo.
+- O modal reutiliza o JPEG já carregado para a miniatura conforme `API-R-01`.
+  As permissões e os estados de evidência seguem o fluxo existente.
+
+O teste no Chromium com dados de demonstração conferiu a ampliação no Ao vivo
+em 1440 × 900 px e no Histórico em 390 × 844 px. O print continuou aberto com a
+chegada de outro alerta. Escape e o botão de fechar devolveram o foco à miniatura. Os
+intervalos selecionados da T41 em `LiveActivity.tsx` foram realinhados.
+
 [issue-10]: https://github.com/Argos-Exam-Monitor-System/argos-dashboard/issues/10
 [issue-11]: https://github.com/Argos-Exam-Monitor-System/argos-dashboard/issues/11
 [issue-12]: https://github.com/Argos-Exam-Monitor-System/argos-dashboard/issues/12
