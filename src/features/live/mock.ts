@@ -179,6 +179,34 @@ export function makeMockServer() {
       processAlert(8, 'not_received', 210_000),
       processAlert(9, 'received_late', 220_000),
       sequenceGap(12, 14, 230_000),
+      makeEvent(
+        10,
+        {
+          type: 'browser_url_changed',
+          origin: 'client',
+          classification: 'record',
+          data: {
+            browser: 'chrome',
+            url: 'https://exemplo.invalid/material?aba=2',
+            pid: 4120,
+            focused: true,
+          },
+        },
+        240_000,
+      ),
+      {
+        ...makeEvent(
+          11,
+          {
+            type: 'clock_changed',
+            origin: 'client',
+            classification: 'alert',
+            data: { kind: 'clock', shift_seconds: 300 },
+          },
+          250_000,
+        ),
+        evidence: { id: crypto.randomUUID(), sha256: 'b'.repeat(64), status: 'received' },
+      },
     ],
   }
   let subscriber: { receive: (change: Change) => void; close: () => void } | undefined

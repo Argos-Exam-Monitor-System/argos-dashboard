@@ -7,6 +7,7 @@ const typeLabels = new Map([
   ['teacher', 'Encerramento pelo professor'],
   ['deadline', 'Encerramento pelo horário-limite'],
   ['participation', 'Participação'],
+  ['session', 'Sessão'],
 ])
 
 export function AuditRecord({

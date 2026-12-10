@@ -24,6 +24,7 @@ const actions = new Map([
   ['participation.approved', 'Participação aprovada'],
   ['participation.rejected', 'Participação recusada'],
   ['participation.left', 'Saída voluntária'],
+  ['session.created', 'Sessão criada'],
   ['session.ended', 'Sessão finalizada'],
   ['report.requested', 'Relatório solicitado'],
 ])

@@ -1,5 +1,6 @@
-﻿import { useState } from 'react'
+﻿import { Fragment, useState } from 'react'
 import { EvidenceImage } from '@/components/molecules/EvidenceImage'
+import { eventDetails, eventSummary } from '@/features/live/eventData'
 import { eventTypeLabel, integrityReasonLabel } from '@/features/live/eventLabels'
 import {
   currentConnection,
@@ -20,9 +21,14 @@ const filters = [
 ] as const
 const clock = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
 
+function summaryText(event: LiveEvent) {
+  const summary = eventSummary(event)
+  return summary ? ` · ${summary}` : ''
+}
+
 function description(event: LiveEvent) {
-  const value = event.data?.description ?? event.data?.name ?? event.data?.window_title
-  return typeof value === 'string' ? value : event.blacklist_item
+  const value = event.data?.description
+  return typeof value === 'string' && value.trim() !== '' ? value : undefined
 }
 
 export function LiveActivity({
@@ -169,7 +175,7 @@ export function LiveActivity({
                   <strong>{eventTypeLabel(event.type).label}</strong>
                   <small>
                     {participants.get(event.participation_id)?.participant.name ?? 'Sessão'}
-                    {description(event) && ` · ${description(event)}`}
+                    {summaryText(event)}
                   </small>
                 </span>
                 <span className="live-event-badges">
@@ -282,6 +288,18 @@ function EventDetail({
               </dd>
             </>
           )}
+          {event.blacklist_item && (
+            <>
+              <dt>Item da blacklist</dt>
+              <dd>{event.blacklist_item}</dd>
+            </>
+          )}
+          {eventDetails(event).map(({ key, label, value, known }) => (
+            <Fragment key={key}>
+              <dt>{known ? label : <code>{label}</code>}</dt>
+              <dd>{value}</dd>
+            </Fragment>
+          ))}
           <dt>Origem</dt>
           <dd>{event.origin === 'server' ? 'API central' : 'Cliente ARGOS'}</dd>
           <dt>Evidência</dt>
