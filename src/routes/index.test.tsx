@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosRequestConfig } from 'axios'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { routes } from '@/routes'
+import { entryCodeStore } from '@/features/auth/entryCodes'
 import { session, useSessionClaims, useSessionStatus } from '@/features/auth/session'
 import { env } from '@/config/env'
 import type { LiveEvent } from '@/features/live/model'
@@ -268,6 +269,7 @@ const historicalSession = {
   teacher: { id: teacherId, name: 'Professora de teste' },
   status: 'finished',
   created_at: '2026-12-01T10:00:00Z',
+  code_generated_at: '2026-12-01T10:00:00Z',
   deadline: '2026-12-01T12:00:00Z',
   ended_at: '2026-12-01T12:00:00Z',
 }
@@ -288,6 +290,8 @@ describe('T30 em modo API com transporte simulado', () => {
   let sessionStatus: AssessmentSession['status']
   let sessionStartedAt: AssessmentSession['started_at']
   let sessionDeadline: AssessmentSession['deadline']
+  let codeGeneratedAt: AssessmentSession['code_generated_at']
+  let codeResponse: Promise<void> | undefined
   let reportsBySession: Record<string, Report[]>
   let eventFixtures: LiveEvent[] | undefined
 
@@ -300,6 +304,8 @@ describe('T30 em modo API com transporte simulado', () => {
     sessionStatus = 'finished'
     sessionStartedAt = undefined
     sessionDeadline = historicalSession.deadline
+    codeGeneratedAt = historicalSession.code_generated_at
+    codeResponse = undefined
     reportsBySession = {}
     eventFixtures = undefined
     calls = []
@@ -313,6 +319,7 @@ describe('T30 em modo API com transporte simulado', () => {
         status: sessionStatus,
         started_at: sessionStartedAt,
         deadline: sessionDeadline,
+        code_generated_at: codeGeneratedAt,
         ended_at: sessionStatus === 'finished' ? historicalSession.ended_at : undefined,
       }
       const page = { items: [assessment], total_items: 1, page: 0, size: 20, total_pages: 1 }
@@ -369,6 +376,21 @@ describe('T30 em modo API com transporte simulado', () => {
       if (url.endsWith('/deadline') && config.method === 'patch') {
         sessionDeadline = JSON.parse(config.data).deadline
         data = { ...assessment, deadline: sessionDeadline }
+      }
+      if (url.endsWith('/start') && config.method === 'post') {
+        sessionStatus = 'in_progress'
+        data = { ...assessment, status: sessionStatus }
+      }
+      if (url.endsWith('/code') && config.method === 'post') {
+        await codeResponse
+        codeGeneratedAt =
+          codeGeneratedAt === historicalSession.code_generated_at
+            ? '2026-12-01T10:05:00Z'
+            : '2026-12-01T10:10:00Z'
+        data = {
+          code: codeGeneratedAt.endsWith('05:00Z') ? 'NOV123' : 'NOV456',
+          generated_at: codeGeneratedAt,
+        }
       }
       if (url.endsWith('/end') && config.method === 'post') {
         sessionStatus = 'finished'
@@ -446,6 +468,7 @@ describe('T30 em modo API com transporte simulado', () => {
   )
 
   afterEach(() => {
+    sessionStorage.clear()
     http.defaults.adapter = adapter
     env.mockResources = previous
     vi.unstubAllGlobals()
@@ -819,6 +842,56 @@ describe('T30 em modo API com transporte simulado', () => {
       ).not.toBeInTheDocument()
       expect(calls.some(({ method }) => method === 'post' || method === 'patch')).toBe(false)
     }
+  })
+
+  it('troca o código em sessão própria de coordenador e o leva da Sala de espera para Ao vivo', async () => {
+    sessionStatus = 'created'
+    ownSession = true
+    const codes = entryCodeStore(principalId)
+    codes.set(finishedId, { code: 'ABC123', generated_at: codeGeneratedAt })
+    let completePost = () => {}
+    codeResponse = new Promise<void>((resolve) => {
+      completePost = resolve
+    })
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(new ReadableStream(), {
+            headers: { 'content-type': 'text/event-stream' },
+          }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderRoute(`/sessoes/${finishedId}/espera`, ['coordenador'], principalId)
+    expect(await screen.findByText('ABC123')).toBeVisible()
+    const posts = () =>
+      calls.filter(({ url, method }) => url?.endsWith('/code') && method === 'post')
+    await user.click(screen.getByRole('button', { name: 'Trocar código' }))
+    const confirm = screen.getByRole('button', { name: 'Confirmar troca' })
+    expect(posts()).toHaveLength(0)
+    await user.dblClick(confirm)
+    expect(confirm).toBeDisabled()
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0].url).toBe(`/api/v1/sessions/${finishedId}/code`)
+    completePost()
+    expect(await screen.findByText('NOV123')).toBeVisible()
+    expect(screen.queryByText('ABC123')).toBeNull()
+    expect(entryCodeStore(principalId).get(finishedId)).toEqual({
+      code: 'NOV123',
+      generated_at: codeGeneratedAt,
+    })
+
+    await user.click(screen.getByRole('button', { name: /Iniciar sessão/ }))
+    await user.click(await screen.findByRole('link', { name: 'Acompanhar ao vivo' }))
+    const changeCode = await screen.findByRole('button', { name: 'Trocar código' })
+    expect(screen.getByText('NOV123')).toBeVisible()
+    await waitFor(() => expect(changeCode).toBeEnabled())
+    await user.click(changeCode)
+    expect(screen.getByText(/O código anterior perde a validade/)).toBeVisible()
+    await user.click(screen.getByRole('button', { name: 'Confirmar troca' }))
+    expect(await screen.findByText('NOV456')).toBeVisible()
+    expect(posts()).toHaveLength(2)
   })
 
   it('CT-017 · edita somente o horário e atualiza o prazo da data local em UTC', async () => {

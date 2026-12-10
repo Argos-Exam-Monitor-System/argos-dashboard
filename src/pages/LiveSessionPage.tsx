@@ -4,6 +4,7 @@ import type { EntryCodeStore } from '@/features/auth/entryCodes'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
+import { EntryCodeConfirmation } from '@/components/molecules/EntryCodeConfirmation'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { SessionField } from '@/components/molecules/SessionField'
@@ -339,6 +340,11 @@ function LiveContent({
     }
   }
 
+  function cancelConfirmation() {
+    setConfirmation(undefined)
+    setFailure('')
+  }
+
   function submitDeadline(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const now = Date.now()
@@ -551,7 +557,14 @@ function LiveContent({
         )}
         {confirmation && running && conductor && (
           <section className="live-confirm" aria-label="Confirmar ação">
-            {confirmation === 'deadline' ? (
+            {confirmation === 'code' ? (
+              <EntryCodeConfirmation
+                busy={busy}
+                disabled={controlsDisabled}
+                onConfirm={() => void act({ kind: 'code' })}
+                onCancel={cancelConfirmation}
+              />
+            ) : confirmation === 'deadline' ? (
               <form onSubmit={submitDeadline}>
                 <SessionField name="deadline" label="Novo horário-limite">
                   {(props) => (
@@ -569,32 +582,27 @@ function LiveContent({
               </form>
             ) : (
               <>
-                <p>
-                  {confirmation === 'code'
-                    ? 'O código anterior perde a validade assim que o novo for gerado.'
-                    : 'Os participantes deixarão de ser monitorados ao finalizar a sessão.'}
-                </p>
+                <p>Os participantes deixarão de ser monitorados ao finalizar a sessão.</p>
                 <button
                   type="button"
                   className="login-action"
                   disabled={controlsDisabled}
-                  onClick={() => void act({ kind: confirmation })}
+                  onClick={() => void act({ kind: 'end' })}
                 >
-                  {confirmation === 'code' ? 'Confirmar troca' : 'Confirmar encerramento'}
+                  Confirmar encerramento
                 </button>
               </>
             )}
-            <button
-              type="button"
-              className="t17-secondary"
-              disabled={busy}
-              onClick={() => {
-                setConfirmation(undefined)
-                setFailure('')
-              }}
-            >
-              Cancelar
-            </button>
+            {confirmation !== 'code' && (
+              <button
+                type="button"
+                className="t17-secondary"
+                disabled={busy}
+                onClick={cancelConfirmation}
+              >
+                Cancelar
+              </button>
+            )}
           </section>
         )}
         <LiveActivity
