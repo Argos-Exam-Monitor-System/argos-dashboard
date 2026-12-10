@@ -147,6 +147,44 @@ describe('Sessão ao vivo', () => {
     ).toEqual(new Set(['Aguardando', 'Em prova', 'Desconectado', 'Saiu', 'Encerrada']))
   })
 
+  it('demonstra os cinco estados de evidência com alertas do cliente e mantém os eventos de servidor sem print', async () => {
+    const data = await makeMockServer()
+      .source(['professor'], true)
+      .load(new AbortController().signal)
+    const captured = data.events.filter(({ evidence }) => evidence)
+    expect(new Set(captured.map(({ evidence }) => evidence?.status))).toEqual(
+      new Set(['pending', 'received', 'received_late', 'not_received', 'inconsistent']),
+    )
+    for (const event of captured) {
+      expect(event).toMatchObject({
+        type: 'process_started',
+        origin: 'client',
+        classification: 'alert',
+        blacklist_item: expect.any(String),
+        data: { name: expect.any(String) },
+      })
+    }
+    expect(data.events.some(({ type }) => ['connection_lost', 'sequence_gap'].includes(type))).toBe(
+      false,
+    )
+    const focus = data.events.find(({ type }) => type === 'window_focus_changed')!
+    expect(focus).toMatchObject({ origin: 'client', classification: 'record' })
+    expect(focus.evidence).toBeUndefined()
+    const disconnected = data.events.find(({ type }) => type === 'participant_disconnected')!
+    expect(disconnected).toMatchObject({ origin: 'server', classification: 'alert' })
+    expect(disconnected.evidence).toBeUndefined()
+    expect(
+      Date.parse(disconnected.occurred_at) - Date.parse(String(disconnected.data.last_seen_at)),
+    ).toBeGreaterThanOrEqual(15_000)
+    const gap = data.events.find(({ type }) => type === 'event_chain_broken')!
+    expect(gap).toMatchObject({
+      origin: 'server',
+      classification: 'alert',
+      data: { reason: 'sequence_gap', missing_from: 12, missing_to: 14 },
+    })
+    expect(gap.evidence).toBeUndefined()
+  })
+
   it('respeita dono, outro professor e coordenador com papel duplo', async () => {
     const server = makeMockServer()
     const signal = new AbortController().signal
@@ -236,8 +274,12 @@ describe('Sessão ao vivo', () => {
         event: {
           ...gap,
           id: 'registro',
+          type: 'monitoring_started',
           classification: 'record',
           classification_divergence: false,
+          data: {},
+          evidence: undefined,
+          blacklist_item: undefined,
         },
       })
       expect(monitor.alert).not.toHaveBeenCalled()
@@ -248,8 +290,11 @@ describe('Sessão ao vivo', () => {
       const divergence: LiveEvent = {
         ...gap,
         id: 'divergencia',
+        type: 'clock_changed',
         classification: 'record',
         classification_divergence: true,
+        data: { kind: 'clock', shift_seconds: 12 },
+        evidence: undefined,
       }
       receive({ type: 'event', event: divergence })
       expect(monitor.alert).toHaveBeenCalledTimes(2)
@@ -264,11 +309,17 @@ describe('Sessão ao vivo', () => {
     const server = makeMockServer()
     const source = server.source(['professor'], true)
     const load = vi.spyOn(source, 'load')
-    const stream = vi.spyOn(source, 'stream')
+    let receive!: Parameters<LiveSource['stream']>[2]
+    const originalStream = source.stream
+    const stream = vi.spyOn(source, 'stream').mockImplementation((signal, opened, listener) => {
+      receive = listener
+      return originalStream(signal, opened, listener)
+    })
     const monitor = observe(source)
     try {
       await vi.advanceTimersByTimeAsync(0)
-      const initialCount = monitor.snapshot.mock.lastCall?.[0].events.length
+      const initialEvents: LiveEvent[] = monitor.snapshot.mock.lastCall?.[0].events
+      const initialIds = initialEvents.map(({ id }) => id)
       expect(monitor.status).toHaveBeenLastCalledWith('live')
       server.disconnect()
       await vi.advanceTimersByTimeAsync(0)
@@ -276,11 +327,25 @@ describe('Sessão ao vivo', () => {
       load.mockRejectedValueOnce(new Error('REST indisponível'))
       await vi.advanceTimersByTimeAsync(1000)
       expect(stream).toHaveBeenCalledTimes(1)
-      expect(monitor.snapshot.mock.lastCall?.[0].events).toHaveLength(initialCount)
+      expect(monitor.snapshot.mock.lastCall?.[0].events).toEqual(initialEvents)
       await vi.advanceTimersByTimeAsync(2000)
       expect(monitor.status).toHaveBeenLastCalledWith('live')
       expect(load.mock.invocationCallOrder[3]).toBeLessThan(stream.mock.invocationCallOrder[1])
-      expect(monitor.snapshot.mock.lastCall?.[0].events).toHaveLength(initialCount + 1)
+      const recovered: LiveEvent[] = monitor.snapshot.mock.lastCall?.[0].events
+      const newEvents = recovered.filter(({ id }) => !initialIds.includes(id))
+      expect(newEvents).toEqual([
+        expect.objectContaining({
+          type: 'event_chain_broken',
+          origin: 'server',
+          classification: 'alert',
+          data: { reason: 'sequence_gap', missing_from: 31, missing_to: 32 },
+        }),
+      ])
+      const [gap] = newEvents
+      expect(gap.evidence).toBeUndefined()
+      expect(recovered).toEqual([...initialEvents, gap])
+      receive({ type: 'event', event: gap })
+      expect(monitor.snapshot.mock.lastCall?.[0].events).toEqual(recovered)
       expect(monitor.alert).not.toHaveBeenCalled()
       server.alert()
       expect(monitor.alert).toHaveBeenCalledTimes(1)

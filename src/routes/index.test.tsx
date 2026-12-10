@@ -5,6 +5,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom'
 import { routes } from '@/routes'
 import { session, useSessionClaims, useSessionStatus } from '@/features/auth/session'
 import { env } from '@/config/env'
+import type { LiveEvent } from '@/features/live/model'
 import { http } from '@/services/http/cliente'
 import type { Connection } from '@/services/participations'
 import type { Report } from '@/services/reports'
@@ -288,6 +289,7 @@ describe('T30 em modo API com transporte simulado', () => {
   let sessionStartedAt: AssessmentSession['started_at']
   let sessionDeadline: AssessmentSession['deadline']
   let reportsBySession: Record<string, Report[]>
+  let eventFixtures: LiveEvent[] | undefined
 
   beforeEach(() => {
     previous = env.mockResources
@@ -299,6 +301,7 @@ describe('T30 em modo API com transporte simulado', () => {
     sessionStartedAt = undefined
     sessionDeadline = historicalSession.deadline
     reportsBySession = {}
+    eventFixtures = undefined
     calls = []
     vi.mocked(useSessionStatus).mockReturnValue('authenticated')
     http.defaults.adapter = async (config) => {
@@ -374,7 +377,7 @@ describe('T30 em modo API com transporte simulado', () => {
       if (url.endsWith('/events'))
         data = {
           ...page,
-          items: [alert],
+          items: eventFixtures ?? [alert],
         }
       if (url === '/api/v1/events/event-1/reviewed' && config.method === 'post')
         data = { ...alert, reviewed_at: historicalSession.ended_at, reviewed_by: teacherId }
@@ -573,6 +576,101 @@ describe('T30 em modo API com transporte simulado', () => {
     expect(screen.queryByRole('button', { name: 'Marcar como analisado' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Habilitar som/ })).toBeNull()
     expect(fetch).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    { page: 'ao-vivo', status: 'in_progress', role: 'professor', owns: true },
+    { page: 'ao-vivo', status: 'in_progress', role: 'coordenador', owns: false },
+    { page: 'historico', status: 'finished', role: 'professor', owns: true },
+    { page: 'historico', status: 'finished', role: 'coordenador', owns: false },
+  ] as const)('traduz linha do tempo e detalhes em $page para $role', async (scenario) => {
+    sessionStatus = scenario.status
+    ownSession = scenario.owns
+    const reported = [
+      ['monitoring_started', 'Monitoramento iniciado', 'client', 'record'],
+      ['browser_url_changed', 'URL do navegador detectada', 'client', 'record'],
+      ['clock_changed', 'Alteração do relógio ou fuso horário', 'client', 'alert'],
+      ['event_chain_broken', 'Quebra da cadeia de integridade dos eventos', 'server', 'alert'],
+      ['debugger_attached', 'Depurador detectado no cliente', 'client', 'alert'],
+      ['client_restarted_offline', 'Cliente reiniciado sem conexão', 'server', 'alert'],
+    ] as const
+    eventFixtures = reported.map(([type, , origin, classification], index) => {
+      const at = new Date(Date.parse(historicalSession.created_at) + index * 1000).toISOString()
+      return {
+        id: `reported-${index}`,
+        type,
+        origin,
+        classification,
+        classification_divergence: false,
+        participation_id: 'participation-1',
+        connection_id: 'machine-1',
+        occurred_at: at,
+        received_at: at,
+        reviewed_at: type === 'debugger_attached' ? at : undefined,
+        data:
+          type === 'event_chain_broken'
+            ? { reason: 'sequence_gap', description: 'Descrição recebida da API.' }
+            : {},
+      }
+    })
+    const unknown: LiveEvent = {
+      ...eventFixtures[0],
+      id: 'unknown-event',
+      type: 'constructor',
+      classification_divergence: true,
+      data: {},
+    }
+    let stream!: ReadableStreamDefaultController<Uint8Array>
+    const fetch = vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream<Uint8Array>({ start: (controller) => (stream = controller) }),
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+    )
+    vi.stubGlobal('fetch', fetch)
+    if (scenario.status === 'finished') eventFixtures.push(unknown)
+
+    renderRoute(`/sessoes/${finishedId}/${scenario.page}`, [scenario.role], principalId)
+    if (scenario.status === 'in_progress') {
+      expect(await screen.findByText('Conectado', { exact: true })).toBeVisible()
+      stream.enqueue(
+        new TextEncoder().encode(`event: alerta\ndata: ${JSON.stringify(unknown)}\n\n`),
+      )
+    }
+    const user = userEvent.setup()
+    const timeline = within(await screen.findByRole('region', { name: 'Linha do tempo' }))
+    const details = within(screen.getByRole('region', { name: 'Detalhes do evento' }))
+    for (const [type, label, , classification] of reported) {
+      const row = timeline.getByRole('button', { name: new RegExp(label) })
+      await user.click(row)
+      expect(row).toHaveAttribute('aria-pressed', 'true')
+      expect(details.getByRole('heading', { name: label })).toBeVisible()
+      expect(details.getByText(classification === 'alert' ? 'Alerta' : 'Informativo')).toBeVisible()
+      if (type === 'event_chain_broken') {
+        expect(details.getByText('Lacuna na sequência de eventos')).toBeVisible()
+        expect(details.getByText('Descrição recebida da API.')).toBeVisible()
+      }
+    }
+    const fallback = 'Tipo de evento não reconhecido'
+    await user.click(await timeline.findByRole('button', { name: new RegExp(fallback) }))
+    expect(details.getByRole('heading', { name: fallback })).toBeVisible()
+    expect(details.getByText(unknown.type, { selector: 'code' })).toBeVisible()
+    expect(details.getByText('Alerta')).toBeVisible()
+    const review = details.queryByRole('button', { name: 'Marcar como analisado' })
+    if (scenario.owns) expect(review).toBeEnabled()
+    else expect(review).toBeNull()
+
+    await user.click(timeline.getByRole('button', { name: 'Alertas' }))
+    expect(timeline.getByRole('button', { name: new RegExp(fallback) })).toBeVisible()
+    expect(timeline.queryByRole('button', { name: /Monitoramento iniciado/ })).toBeNull()
+    await user.click(timeline.getByRole('button', { name: 'Informativos' }))
+    expect(timeline.getByRole('button', { name: /Monitoramento iniciado/ })).toBeVisible()
+    expect(timeline.queryByRole('button', { name: new RegExp(fallback) })).toBeNull()
+    await user.click(timeline.getByRole('button', { name: 'Analisados' }))
+    expect(details.getByRole('heading', { name: 'Depurador detectado no cliente' })).toBeVisible()
+    expect(details.queryByRole('button', { name: 'Marcar como analisado' })).toBeNull()
+    if (scenario.status === 'finished') expect(fetch).not.toHaveBeenCalled()
   })
 
   it('solicita e acompanha o PDF diretamente no Histórico', async () => {
