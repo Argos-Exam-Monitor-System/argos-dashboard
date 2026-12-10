@@ -1,0 +1,67 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "vitest": {
+    "configFile": "vite.config.ts",
+    "related": false
+  },
+  "mutate": [
+    "src/routes/dashboard.ts:38-38",
+    "src/routes/dashboard.ts:40:73-40:77",
+    "src/routes/dashboard.ts:49-56",
+    "src/routes/RequireSession.tsx",
+    "src/routes/SessionFeedback.tsx:14-21",
+    "src/routes/SessionFeedback.tsx:40-50",
+    "src/features/auth/session.ts:10-17",
+    "src/features/auth/session.ts:66-98",
+    "src/features/auth/session.ts:100-148",
+    "src/features/auth/session.ts:151-161",
+    "src/features/auth/session.ts:193-194",
+    "src/services/useSessionAccess.ts",
+    "src/services/sessions.ts:110-116",
+    "src/services/participations.ts:12-22",
+    "src/features/live/model.ts:75-81",
+    "src/features/live/model.ts:94-165",
+    "src/features/live/watch.ts:35-54",
+    "src/features/live/watch.ts:73-147",
+    "src/pages/WaitingRoomPage.tsx:168-179",
+    "src/pages/WaitingRoomPage.tsx:191-203",
+    "src/pages/WaitingRoomPage.tsx:214-260",
+    "src/pages/WaitingRoomPage.tsx:291-292",
+    "src/pages/WaitingRoomPage.tsx:327-334",
+    "src/pages/WaitingRoomPage.tsx:449-462",
+    "src/pages/LiveSessionPage.tsx:39-43",
+    "src/pages/LiveSessionPage.tsx:259-319",
+    "src/pages/LiveSessionPage.tsx:383-392",
+    "src/pages/LiveSessionPage.tsx:446-455",
+    "src/pages/LiveSessionPage.tsx:484-494",
+    "src/pages/LiveSessionPage.tsx:530-543",
+    "src/pages/HistorySessionPage.tsx:65-92",
+    "src/pages/HistorySessionPage.tsx:114-115",
+    "src/pages/ReportsPage.tsx:36-36",
+    "src/pages/ReportsPage.tsx:104-105",
+    "src/pages/ReportsPage.tsx:109-129",
+    "src/components/organisms/SessionList.tsx:8-13",
+    "src/components/organisms/SessionList.tsx:36-39",
+    "src/components/organisms/SessionList.tsx:62-84",
+    "src/components/organisms/ParticipationList.tsx:5-10",
+    "src/components/organisms/ParticipationList.tsx:49-55",
+    "src/components/organisms/ParticipationList.tsx:61-81",
+    "src/components/organisms/LiveActivity.tsx:249-251",
+    "src/components/organisms/LiveActivity.tsx:290-303"
+  ],
+  "ignorePatterns": ["**/.env", "**/.env.*", "/reports/mutation"],
+  "tempDirName": ".stryker-tmp",
+  "concurrency": 4,
+  "reporters": ["clear-text", "html", "json"],
+  "htmlReporter": {
+    "fileName": "reports/mutation/run/index.html"
+  },
+  "jsonReporter": {
+    "fileName": "reports/mutation/run/report.json"
+  },
+  "incremental": false,
+  "thresholds": {
+    "break": 0
+  }
+}
