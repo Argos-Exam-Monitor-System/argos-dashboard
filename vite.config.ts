@@ -1,4 +1,4 @@
-import { defineConfig } from 'vitest/config'
+import { configDefaults, defineConfig } from 'vitest/config'
 import { loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
@@ -17,6 +17,7 @@ export default defineConfig(({ mode }) => ({
     alias: { '@': path.resolve(import.meta.dirname, 'src') },
   },
   test: {
+    exclude: [...configDefaults.exclude, '.stryker-tmp/**', 'reports/mutation/**'],
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',

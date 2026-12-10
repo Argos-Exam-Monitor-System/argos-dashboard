@@ -88,6 +88,9 @@ function renderRoom({
       case '/api/v1/participations/participacao-1/approve':
         participantStatus = 'approved'
         break
+      case '/api/v1/participations/participacao-1/reject':
+        participantStatus = 'rejected'
+        break
       case authorizePath:
         if (authorizationError)
           throw new AxiosError('Conflito', undefined, config, undefined, {
@@ -141,11 +144,29 @@ describe('Sala de espera', () => {
     })
     await user.click(await screen.findByRole('button', { name: 'Iniciar sessão com 0 alunos' }))
     expect(await screen.findByText(/Sala de espera · Em andamento/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Acompanhar ao vivo' })).toHaveAttribute(
+      'href',
+      `/sessoes/${assessment.id}/ao-vivo`,
+    )
+    expect(screen.queryByRole('button', { name: /Iniciar sessão/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar sessão' })).not.toBeInTheDocument()
     expect(screen.getByText('ABC123')).toBeVisible()
     expect(screen.getByText('Ingresso tardio')).toBeVisible()
     await user.click(await screen.findByRole('button', { name: 'Aprovar Aluno de teste' }))
     expect(await screen.findByText('Aprovada')).toBeVisible()
     expect(adapter.mock.calls.map(([config]) => config.url)).not.toContain(`${endpoint}/code`)
+  })
+
+  it('atualiza o estado visível ao recusar pedido pendente', async () => {
+    const adapter = renderRoom({ owner: true, status: 'in_progress' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Recusar Aluno de teste' }))
+    expect(await screen.findByText('Recusada')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Aprovar Aluno de teste' })).not.toBeInTheDocument()
+    expect(
+      adapter.mock.calls
+        .filter(([config]) => config.method === 'post')
+        .map(([config]) => config.url),
+    ).toEqual(['/api/v1/participations/participacao-1/reject'])
   })
 
   it('CT-016 · gera novo código somente após confirmar a invalidação', async () => {
