@@ -150,7 +150,7 @@ export function LiveActivity({
             ))}
           </div>
         </div>
-        <ul className="live-list live-timeline">
+        <ul className="live-list live-timeline" tabIndex={0} aria-label="Eventos da linha do tempo">
           {visible.map((event) => (
             <li key={event.id}>
               <button
@@ -199,6 +199,7 @@ export function LiveActivity({
             canReview={canReview}
             busy={busy}
             review={review}
+            onOpenEvidence={() => setSelection(selected.id)}
           />
         ) : (
           <p className="live-empty">Selecione um evento para ver os detalhes.</p>
@@ -217,6 +218,7 @@ function EventDetail({
   canReview,
   busy,
   review,
+  onOpenEvidence,
 }: {
   event: LiveEvent
   source: LiveSource
@@ -226,6 +228,7 @@ function EventDetail({
   canReview: boolean
   busy: boolean
   review: (id: string) => void
+  onOpenEvidence: () => void
 }) {
   const alert = isAlert(event)
   const type = eventTypeLabel(event.type)
@@ -248,7 +251,9 @@ function EventDetail({
           {alert ? 'Alerta' : 'Informativo'}
         </span>
       </header>
-      {canOpen && <EvidenceImage key={evidence.id} source={source} id={evidence.id} />}
+      {canOpen && (
+        <EvidenceImage key={evidence.id} source={source} id={evidence.id} onOpen={onOpenEvidence} />
+      )}
       <div className="live-detail-content">
         {summary && summary.trim() !== reason?.label && <p>{summary}</p>}
         {event.classification_divergence && (

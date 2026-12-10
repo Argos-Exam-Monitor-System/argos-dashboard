@@ -33,9 +33,9 @@
     "src/pages/LiveSessionPage.tsx:46-50",
     "src/pages/LiveSessionPage.tsx:266-326",
     "src/pages/LiveSessionPage.tsx:398-407",
-    "src/pages/LiveSessionPage.tsx:467-476",
-    "src/pages/LiveSessionPage.tsx:505-515",
-    "src/pages/LiveSessionPage.tsx:551-564",
+    "src/pages/LiveSessionPage.tsx:466-475",
+    "src/pages/LiveSessionPage.tsx:504-514",
+    "src/pages/LiveSessionPage.tsx:550-563",
     "src/pages/HistorySessionPage.tsx:65-92",
     "src/pages/HistorySessionPage.tsx:114-115",
     "src/pages/ReportsPage.tsx:37-37",
@@ -48,8 +48,8 @@
     "src/components/organisms/ParticipationList.tsx:5-10",
     "src/components/organisms/ParticipationList.tsx:49-55",
     "src/components/organisms/ParticipationList.tsx:61-81",
-    "src/components/organisms/LiveActivity.tsx:249-251",
-    "src/components/organisms/LiveActivity.tsx:290-303"
+    "src/components/organisms/LiveActivity.tsx:252-256",
+    "src/components/organisms/LiveActivity.tsx:295-308"
   ],
   "ignorePatterns": ["**/.env", "**/.env.*", "/reports/mutation"],
   "tempDirName": ".stryker-tmp",
