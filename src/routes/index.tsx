@@ -1,6 +1,5 @@
 import { Navigate, type RouteObject } from 'react-router-dom'
 import { PageHeading } from '@/components/molecules/PageHeading'
-import { loginPath } from '@/features/auth/session'
 import { env } from '@/config/env'
 import { demoSessionId } from '@/features/live/model'
 import { LiveSessionPage } from '@/pages/LiveSessionPage'
@@ -8,7 +7,6 @@ import { HistorySessionPage } from '@/pages/HistorySessionPage'
 import { ReportsPage } from '@/pages/ReportsPage'
 import { CoordinationPage } from '@/pages/CoordinationPage'
 import { AuditPage } from '@/pages/AuditPage'
-import { LoginPage } from '@/pages/LoginPage'
 import { PresetsPage } from '@/pages/PresetsPage'
 import { SessionsPage } from '@/pages/SessionsPage'
 import { WaitingRoomPage } from '@/pages/WaitingRoomPage'
@@ -68,5 +66,4 @@ export const routes: RouteObject[] = [
       { path: '*', element: <Navigate to={deniedPath} replace /> },
     ],
   },
-  { path: loginPath, element: <LoginPage /> },
 ]

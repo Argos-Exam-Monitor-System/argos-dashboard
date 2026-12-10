@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import Keycloak from 'keycloak-js'
 import { env } from '@/config/env'
-import { isLiveSessionPath, sessionPath } from '@/routes/dashboard'
+import { sessionPath } from '@/routes/dashboard'
 
 export const loginPath = '/login'
 const returnPathKey = 'argos.authReturnPath'
@@ -97,23 +97,18 @@ export function createSession() {
 
   async function initialize() {
     let storage: Storage | undefined
+    let isCallback = false
     try {
       const keycloak = new Keycloak(env.keycloak)
       client = keycloak
       storage = window.sessionStorage
-      const { origin, pathname, search, hash } = window.location
+      const { origin, pathname, hash } = window.location
       const redirectUri = new URL(sessionPath, origin).href
       const params = new URLSearchParams(hash.slice(1))
-      const isCallback =
+      isCallback =
         pathname === sessionPath &&
         params.has('state') &&
         (params.has('code') || params.has('error'))
-      if (!isCallback) {
-        // Mantém a mensagem de indisponibilidade no painel se o Keycloak não responder.
-        await checkAvailability()
-        storage.setItem(returnPathKey, pathname + search + hash)
-      }
-
       keycloak.onTokenExpired = () => void accessToken(-1)
       const clearLateTokens = () => {
         if (discardTokens) void keycloak.clearToken()
@@ -126,8 +121,6 @@ export function createSession() {
 
       const authenticated = await withTimeout(
         keycloak.init({
-          // No retorno, o adaptador consome o callback sem iniciar outra verificação.
-          onLoad: isCallback ? undefined : 'check-sso',
           flow: 'standard',
           pkceMethod: 'S256',
           responseMode: 'fragment',
@@ -137,24 +130,24 @@ export function createSession() {
       )
       if (isCallback) restoreReturnPath(storage)
       else storage.removeItem(returnPathKey)
-      setStatus(authenticated ? 'authenticated' : 'anonymous')
+      if (authenticated) setStatus('authenticated')
+      else setStatus(isCallback ? 'sign-in-error' : 'anonymous')
     } catch {
-      storage?.removeItem(returnPathKey)
+      if (isCallback && storage) restoreReturnPath(storage)
       discardTokens = true
       await client?.clearToken()
-      setStatus('unavailable')
+      setStatus(isCallback ? 'sign-in-error' : 'unavailable')
     }
   }
 
-  async function login(returnPath?: string) {
+  async function login(returnPath: string) {
     if (!client || !['anonymous', 'expired', 'sign-in-error'].includes(status)) return
 
     setStatus('signing-in')
     try {
       await checkAvailability()
-      if (isLiveSessionPath(returnPath)) sessionStorage.setItem(returnPathKey, returnPath)
-      else sessionStorage.removeItem(returnPathKey)
-      await client.login({ prompt: 'login' })
+      window.sessionStorage.setItem(returnPathKey, returnPath)
+      await client.login()
     } catch {
       setStatus('sign-in-error')
     }
