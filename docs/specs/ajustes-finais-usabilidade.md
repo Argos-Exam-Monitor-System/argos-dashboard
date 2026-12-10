@@ -99,7 +99,8 @@ uma linha para manter a seleção anterior.
 ## Complemento · Ampliação do print
 
 - A miniatura de uma evidência recebida abre um modal no Ao vivo e no Histórico.
-  A imagem se ajusta à área disponível.
+  A imagem é exibida até 25% maior que o tamanho original quando há espaço no modal.
+  A captura inteira se ajusta à área disponível.
 - Fechar pelo X, com rótulo acessível **Fechar print**, ou pela tecla Escape devolve
   o foco à miniatura. A abertura seleciona o evento para manter o print em análise
   quando chegam novos alertas no Ao vivo.
