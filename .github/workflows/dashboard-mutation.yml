@@ -1,0 +1,33 @@
+name: Dashboard Mutation
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    name: Teste de mutação do Dashboard
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run test:mutation
+      - name: Publicar relatórios de mutação
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-mutation-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/mutation/run/index.html
+            reports/mutation/run/report.json
+          if-no-files-found: error
+          retention-days: 30

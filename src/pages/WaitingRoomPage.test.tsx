@@ -1,4 +1,5 @@
 import { render, screen } from '@testing-library/react'
+import { entryCodeStore } from '@/features/auth/entryCodes'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
@@ -54,14 +55,17 @@ function renderRoom({
   pendingSwap = false,
   authorizationError,
   status = assessment.status,
+  subject,
 }: {
   owner: boolean
   knownCode?: AccessCode
   pendingSwap?: boolean
   authorizationError?: 403 | 404 | 409
   status?: AssessmentSession['status']
+  subject?: string
 }) {
-  const initialCodes = knownCode ? new Map([[assessment.id, knownCode]]) : new Map()
+  const initialCodes = entryCodeStore(subject)
+  if (knownCode) initialCodes.set(assessment.id, knownCode)
   let participantStatus = pendingSwap ? 'approved' : participation.status
   let connections = pendingSwap ? [originalConnection, requestedConnection] : []
   const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
@@ -87,6 +91,9 @@ function renderRoom({
         break
       case '/api/v1/participations/participacao-1/approve':
         participantStatus = 'approved'
+        break
+      case '/api/v1/participations/participacao-1/reject':
+        participantStatus = 'rejected'
         break
       case authorizePath:
         if (authorizationError)
@@ -128,9 +135,23 @@ describe('Sala de espera', () => {
   })
 
   afterEach(() => {
+    sessionStorage.clear()
     env.mockResources = originalMode
     http.defaults.adapter = originalAdapter
     vi.restoreAllMocks()
+  })
+
+  it('recupera o código vigente da mesma aba ao reabrir a sala de espera', async () => {
+    const subject = 'professor-teste'
+    entryCodeStore(subject).set(assessment.id, {
+      code: 'ABC123',
+      generated_at: assessment.code_generated_at,
+    })
+    const adapter = renderRoom({ owner: true, subject })
+
+    expect(await screen.findByText('ABC123')).toBeVisible()
+    expect(adapter.mock.calls.map(([config]) => config.url)).not.toContain(`${endpoint}/code`)
+    expect(entryCodeStore('outro-professor').get(assessment.id)).toBeUndefined()
   })
 
   it('CT-016 e CT-029 · conserva o código ao iniciar e permite decidir pedido tardio', async () => {
@@ -141,11 +162,29 @@ describe('Sala de espera', () => {
     })
     await user.click(await screen.findByRole('button', { name: 'Iniciar sessão com 0 alunos' }))
     expect(await screen.findByText(/Sala de espera · Em andamento/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Acompanhar ao vivo' })).toHaveAttribute(
+      'href',
+      `/sessoes/${assessment.id}/ao-vivo`,
+    )
+    expect(screen.queryByRole('button', { name: /Iniciar sessão/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cancelar sessão' })).not.toBeInTheDocument()
     expect(screen.getByText('ABC123')).toBeVisible()
     expect(screen.getByText('Ingresso tardio')).toBeVisible()
     await user.click(await screen.findByRole('button', { name: 'Aprovar Aluno de teste' }))
     expect(await screen.findByText('Aprovada')).toBeVisible()
     expect(adapter.mock.calls.map(([config]) => config.url)).not.toContain(`${endpoint}/code`)
+  })
+
+  it('atualiza o estado visível ao recusar pedido pendente', async () => {
+    const adapter = renderRoom({ owner: true, status: 'in_progress' })
+    await userEvent.click(await screen.findByRole('button', { name: 'Recusar Aluno de teste' }))
+    expect(await screen.findByText('Recusada')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Aprovar Aluno de teste' })).not.toBeInTheDocument()
+    expect(
+      adapter.mock.calls
+        .filter(([config]) => config.method === 'post')
+        .map(([config]) => config.url),
+    ).toEqual(['/api/v1/participations/participacao-1/reject'])
   })
 
   it('CT-016 · gera novo código somente após confirmar a invalidação', async () => {

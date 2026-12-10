@@ -5,14 +5,15 @@ import { NewSessionForm } from '@/components/organisms/NewSessionForm'
 import { SessionList } from '@/components/organisms/SessionList'
 import { env } from '@/config/env'
 import { waitingRoomPreviewPath } from '@/routes/dashboard'
-import type { AccessCode, SessionCreateRequest } from '@/services/sessions'
+import type { EntryCodeStore } from '@/features/auth/entryCodes'
+import type { SessionCreateRequest } from '@/services/sessions'
 import { useSessions } from '@/services/useSessions'
 import '@/pages/SessionsPage.css'
 import '@/pages/SessionWorkflow.css'
 
 export function SessionsPage() {
   const sessions = useSessions()
-  const codes = useOutletContext<Map<string, AccessCode> | null>()
+  const codes = useOutletContext<EntryCodeStore | null>()
   const activeSession =
     sessions.status === 'ready'
       ? sessions.data.items.find((item) => item.status === 'in_progress')

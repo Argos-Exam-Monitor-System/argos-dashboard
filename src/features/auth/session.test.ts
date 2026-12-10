@@ -1,5 +1,6 @@
 import { waitFor } from '@testing-library/react'
 import Keycloak from 'keycloak-js'
+import { entryCodeStore } from '@/features/auth/entryCodes'
 import { createSession } from '@/features/auth/session'
 
 vi.mock('keycloak-js', () => ({ default: vi.fn() }))
@@ -7,6 +8,8 @@ vi.mock('keycloak-js', () => ({ default: vi.fn() }))
 function mockKeycloak(authenticated: boolean) {
   const client = {
     idToken: authenticated ? 'id-token' : undefined,
+    token: 'token-de-teste',
+    tokenParsed: { sub: 'docente-de-teste', realm_access: { roles: ['professor'] } },
     init: vi.fn<Keycloak['init']>().mockResolvedValue(authenticated),
     login: vi.fn().mockResolvedValue(undefined),
     logout: vi.fn().mockResolvedValue(undefined),
@@ -105,6 +108,12 @@ describe('Sessão do Keycloak', () => {
     const session = createSession()
 
     await session.initialize()
+    expect(session.getClaims()).toEqual(client.tokenParsed)
+    expect(session.getAccessToken()).toBe(client.token)
+    const codes = entryCodeStore(client.tokenParsed.sub)
+    const code = { code: 'ABC123', generated_at: '2026-12-10T12:00:00Z' }
+    codes.set('sessao', code)
+    expect(entryCodeStore(client.tokenParsed.sub).get('sessao')).toEqual(code)
     await session.logout()
 
     expect(session.getStatus()).toBe('signing-out')
@@ -113,6 +122,10 @@ describe('Sessão do Keycloak', () => {
       redirectUri: window.location.origin + '/login',
     })
     expect(client.logout).toHaveBeenCalledBefore(client.clearToken)
+    expect(session.getClaims()).toBeUndefined()
+    expect(session.getAccessToken()).toBeUndefined()
+    codes.set('sessao', code)
+    expect(entryCodeStore(client.tokenParsed.sub).get('sessao')).toBeUndefined()
   })
 
   it('mantém a aba desconectada após o logout até a próxima autenticação', async () => {
@@ -134,7 +147,7 @@ describe('Sessão do Keycloak', () => {
     expect(client.login).not.toHaveBeenCalled()
 
     await reloaded.login('/sessoes')
-    expect(client.login).toHaveBeenCalledOnce()
+    expect(client.login).toHaveBeenCalledExactlyOnceWith({ prompt: 'login' })
     window.history.replaceState(null, '', '/sessoes#state=teste&code=teste')
     mockKeycloak(true)
     const authenticated = createSession()
@@ -171,6 +184,9 @@ describe('Sessão do Keycloak', () => {
     client.onTokenExpired?.()
     await waitFor(() => expect(session.getStatus()).toBe('expired'))
     expect(client.clearToken).toHaveBeenCalledOnce()
+    expect(session.getClaims()).toBeUndefined()
+    expect(session.getAccessToken()).toBeUndefined()
+    await expect(session.accessToken()).resolves.toBeUndefined()
   })
 
   it('atende renovação forçada durante uma verificação de validade', async () => {

@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { TopBar } from '@/components/organisms/TopBar'
-import type { AccessCode } from '@/services/sessions'
+import { entryCodeStore } from '@/features/auth/entryCodes'
 import '@/layouts/MainLayout.css'
 
-export function MainLayout() {
+export function MainLayout({ subject }: { subject?: string }) {
   const { pathname } = useLocation()
   const previousPath = useRef(pathname)
   const mainRef = useRef<HTMLElement>(null)
-  const [sessionCodes] = useState(() => new Map<string, AccessCode>())
+  const [sessionCodes] = useState(() => entryCodeStore(subject))
 
   useEffect(() => {
     if (previousPath.current !== pathname && previousPath.current !== '/') {

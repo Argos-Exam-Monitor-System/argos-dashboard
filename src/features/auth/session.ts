@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import Keycloak from 'keycloak-js'
 import { env } from '@/config/env'
+import { clearEntryCodes } from '@/features/auth/entryCodes'
 import { sessionPath } from '@/routes/dashboard'
 
 export const loginPath = '/login'
@@ -154,8 +155,10 @@ export function createSession() {
     setStatus('signing-in')
     try {
       await checkAvailability()
-      window.sessionStorage.setItem(returnPathKey, returnPath)
-      await client.login()
+      const storage = window.sessionStorage
+      storage.setItem(returnPathKey, returnPath)
+      if (storage.getItem(signedOutKey)) await client.login({ prompt: 'login' })
+      else await client.login()
     } catch {
       setStatus('sign-in-error')
     }
@@ -168,8 +171,8 @@ export function createSession() {
     let storage: Storage | undefined
     try {
       await checkAvailability()
-      // O SUAP pode continuar autenticado após o retorno do logout do Keycloak.
       storage = window.sessionStorage
+      clearEntryCodes(storage)
       storage.setItem(signedOutKey, '1')
       await client.logout({
         // O POST mantém o ID token fora da URL. Sem token, o Keycloak pode pedir confirmação.

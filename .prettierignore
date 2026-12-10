@@ -1,6 +1,8 @@
 dist
 node_modules
 coverage
+.stryker-tmp/
+/reports/mutation/
 package-lock.json
 *.min.js
 /docs/ARGOS · Dashboard v2.html

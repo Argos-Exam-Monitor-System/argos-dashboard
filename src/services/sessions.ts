@@ -54,6 +54,7 @@ export interface PageSession {
 
 export interface SessionFilters {
   teacher_id?: string
+  teacher_name?: string
   class_group?: string
   from?: string
   to?: string
@@ -78,6 +79,8 @@ export async function listSessions(
     .filter(
       (item) =>
         (!filters.teacher_id || item.teacher.id === filters.teacher_id) &&
+        (!filters.teacher_name ||
+          item.teacher.name.toLowerCase().includes(filters.teacher_name.toLowerCase())) &&
         (!filters.class_group ||
           item.class_group.trim().toLowerCase() === filters.class_group.trim().toLowerCase()) &&
         (!filters.from || Date.parse(item.created_at) >= Date.parse(filters.from)) &&

@@ -30,7 +30,7 @@ export function NewSessionForm({
   const [editor, setEditor] = useState<{ original?: Preset }>()
   const [savedPreset, setSavedPreset] = useState<Preset>()
   const [presetMessage, setPresetMessage] = useState('')
-  const options = presets.status === 'ready' ? presets.data : savedPreset ? [savedPreset] : []
+  const options = presets.status === 'ready' ? presets.data.items : savedPreset ? [savedPreset] : []
   const selectedPreset = options.find((option) => option.id === selectedId)
   const [errors, setErrors] = useState<Errors>({})
   const [failure, setFailure] = useState('')

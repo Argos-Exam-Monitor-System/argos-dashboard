@@ -6,6 +6,8 @@ import { routes } from '@/routes'
 import { session, useSessionClaims, useSessionStatus } from '@/features/auth/session'
 import { env } from '@/config/env'
 import { http } from '@/services/http/cliente'
+import type { Connection } from '@/services/participations'
+import type { AssessmentSession } from '@/services/sessions'
 
 vi.mock('@/features/auth/session', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/auth/session')>()
@@ -223,6 +225,17 @@ describe('Navegação do dashboard', () => {
 
 const finishedId = '6a35c9f8-7f1f-4d85-8b0a-97e2fbab259a'
 const teacherId = 'e44cf11e-b7db-4cdd-97e5-58a522c48ca7'
+const principalId = '11111111-1111-4111-8111-111111111111'
+const authorizePath = '/api/v1/participations/participation-1/connections/machine-2/authorize'
+const requestedConnection: Connection = {
+  id: 'machine-2',
+  computer: { id: 'computer-2', hostname: 'LAB-TROCA' },
+  status: 'online',
+  awaiting_authorization: true,
+  windows_user: 'aluno-teste',
+  windows_user_mismatch: false,
+  os: 'Windows',
+}
 const historicalSession = {
   id: finishedId,
   title: 'Sessão finalizada de teste',
@@ -239,18 +252,38 @@ describe('T30 em modo API com transporte simulado', () => {
   const adapter = http.defaults.adapter
   let calls: AxiosRequestConfig[]
   let allowSession: boolean
+  let ownSession: boolean
+  let computerSwitch: 'none' | 'pending' | 'authorized'
+  let sessionStatus: AssessmentSession['status']
 
   beforeEach(() => {
     previous = env.mockResources
     env.mockResources = false
     allowSession = true
+    ownSession = false
+    computerSwitch = 'none'
+    sessionStatus = 'finished'
     calls = []
     vi.mocked(useSessionStatus).mockReturnValue('authenticated')
     http.defaults.adapter = async (config) => {
       calls.push(config)
       const url = config.url ?? ''
       let data: unknown = []
-      const page = { items: [historicalSession], total_items: 1, page: 0, size: 20, total_pages: 1 }
+      const assessment = {
+        ...historicalSession,
+        status: sessionStatus,
+        ended_at: sessionStatus === 'finished' ? historicalSession.ended_at : undefined,
+      }
+      const page = { items: [assessment], total_items: 1, page: 0, size: 20, total_pages: 1 }
+      const alert = {
+        id: 'event-1',
+        type: 'simultaneous_connection',
+        occurred_at: historicalSession.created_at,
+        received_at: historicalSession.created_at,
+        classification: 'alert',
+        origin: 'server',
+        data: {},
+      }
       if (url.includes(finishedId) && !allowSession) {
         throw new AxiosError('Acesso negado', undefined, config, undefined, {
           config,
@@ -260,7 +293,7 @@ describe('T30 em modo API com transporte simulado', () => {
           data: {},
         })
       }
-      if (url === '/api/v1/sessions') data = { ...page, items: [] }
+      if (url === '/api/v1/sessions') data = { ...page, items: ownSession ? [assessment] : [] }
       if (url === '/api/v1/coordination/sessions') data = page
       if (url === '/api/v1/coordination/sessions' && config.params?.size === 200) {
         const secondPage = config.params.page === 1
@@ -286,48 +319,60 @@ describe('T30 em modo API com transporte simulado', () => {
             },
           ],
         }
-      if (url.endsWith(finishedId)) data = historicalSession
+      if (url.endsWith(finishedId)) data = assessment
+      if (url.endsWith('/end') && config.method === 'post') {
+        sessionStatus = 'finished'
+        data = { ...assessment, status: sessionStatus, ended_at: historicalSession.ended_at }
+      }
       if (url.endsWith('/events'))
         data = {
           ...page,
-          items: [
-            {
-              id: 'event-1',
-              type: 'simultaneous_connection',
-              occurred_at: historicalSession.created_at,
-              received_at: historicalSession.created_at,
-              classification: 'alert',
-              origin: 'server',
-              data: {},
-            },
-          ],
+          items: [alert],
         }
+      if (url === '/api/v1/events/event-1/reviewed' && config.method === 'post')
+        data = { ...alert, reviewed_at: historicalSession.ended_at, reviewed_by: teacherId }
+      if (url === authorizePath && config.method === 'post') {
+        computerSwitch = 'authorized'
+        data = { ...requestedConnection, awaiting_authorization: false }
+      }
       if (url.endsWith('/participations'))
         data = [
           {
             id: 'participation-1',
             participant: { id: 'person-1', name: 'Aluno de teste', registration: '000' },
-            status: 'ended',
+            status: computerSwitch === 'none' ? 'ended' : 'approved',
+            late_entry: false,
             connections: [
               {
                 id: 'machine-1',
                 computer: { id: 'computer-1', hostname: 'LAB-TESTE' },
-                status: 'closed',
+                status: computerSwitch === 'pending' ? 'online' : 'closed',
               },
+              ...(computerSwitch === 'none'
+                ? []
+                : [
+                    {
+                      ...requestedConnection,
+                      awaiting_authorization: computerSwitch === 'pending',
+                    },
+                  ]),
             ],
           },
         ]
-      if (url.endsWith('/reports') && config.method === 'post')
+      if (url.endsWith('/reports') && config.method === 'post') {
+        const request = JSON.parse(config.data)
         data = {
           id: 'report-1',
           session_id: finishedId,
-          type: 'general',
+          type: request.type,
+          participation_id: request.participation_id,
           status: 'pending',
           requested_at: historicalSession.created_at,
         }
+      }
       return {
         config,
-        status: config.method === 'post' ? 202 : 200,
+        status: config.method === 'post' && url.endsWith('/reports') ? 202 : 200,
         statusText: 'OK',
         headers: {},
         data,
@@ -336,15 +381,13 @@ describe('T30 em modo API com transporte simulado', () => {
   })
 
   it.each(['/login', '/sessoes'])(
-    'aguarda uma ação para entrar novamente ao abrir %s após sair',
+    'abre o login do Keycloak ao retornar para %s depois de sair',
     async (path) => {
       vi.mocked(useSessionStatus).mockReturnValue('signed-out')
       renderRoute(path)
-      expect(screen.getByRole('status')).toHaveTextContent('Você saiu do ARGOS.')
+      expect(screen.getByRole('status')).toHaveTextContent('Abrindo o login do Keycloak…')
       expect(screen.queryByRole('navigation')).toBeNull()
-      expect(session.login).not.toHaveBeenCalled()
-      await userEvent.click(screen.getByRole('button', { name: 'Entrar novamente' }))
-      expect(session.login).toHaveBeenCalledExactlyOnceWith(path)
+      await waitFor(() => expect(session.login).toHaveBeenCalledExactlyOnceWith(path))
     },
   )
 
@@ -384,12 +427,144 @@ describe('T30 em modo API com transporte simulado', () => {
     expect(calls.filter(({ method }) => method === 'post')).toHaveLength(1)
   })
 
+  it.each(['professor', 'coordenador'])(
+    'CT-062 · %s dono revisa um alerta no Histórico',
+    async (role) => {
+      ownSession = true
+      renderRoute(`/sessoes/${finishedId}/historico`, [role], principalId)
+      const review = await screen.findByRole('button', { name: 'Marcar como analisado' })
+      await userEvent.click(review)
+      expect(await screen.findByText(/^Analisado às/)).toBeVisible()
+      expect(
+        screen.queryByRole('button', { name: 'Marcar como analisado' }),
+      ).not.toBeInTheDocument()
+      expect(calls.filter(({ method }) => method === 'post').map(({ url }) => url)).toEqual([
+        '/api/v1/events/event-1/reviewed',
+      ])
+    },
+  )
+
+  it.each([{ owns: true }, { owns: false }])(
+    'CT-032 e CT-092 · aplica a propriedade à troca para coordenador com owns=$owns',
+    async ({ owns }) => {
+      ownSession = owns
+      sessionStatus = 'created'
+      computerSwitch = 'pending'
+      const user = userEvent.setup()
+      renderRoute(`/sessoes/${finishedId}/espera`, ['coordenador'], principalId)
+      expect(await screen.findByRole('heading', { name: historicalSession.title })).toBeVisible()
+      expect(await screen.findByText('Aguardando autorização')).toBeVisible()
+      if (owns) {
+        await user.click(
+          await screen.findByRole('button', { name: 'Autorizar troca para LAB-TROCA' }),
+        )
+        await user.click(screen.getByRole('button', { name: 'Confirmar autorização' }))
+        expect(await screen.findByText('Troca de computador autorizada.')).toBeVisible()
+        await waitFor(() =>
+          expect(screen.queryByText('Aguardando autorização')).not.toBeInTheDocument(),
+        )
+        expect(calls.filter(({ method }) => method === 'post').map(({ url }) => url)).toEqual([
+          authorizePath,
+        ])
+      } else {
+        expect(screen.queryByRole('button', { name: /Autorizar troca/ })).not.toBeInTheDocument()
+        expect(calls.some(({ method }) => method === 'post')).toBe(false)
+      }
+    },
+  )
+
+  it('aguarda a finalização para liberar o Histórico da sessão', async () => {
+    ownSession = true
+    sessionStatus = 'in_progress'
+    renderRoute(`/sessoes/${finishedId}/historico`, ['professor'], principalId)
+    expect(
+      await screen.findByText('O histórico fica disponível quando a sessão é finalizada.'),
+    ).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Marcar como analisado' })).not.toBeInTheDocument()
+    expect(calls.some(({ url }) => url?.endsWith('/reports'))).toBe(false)
+  })
+
   it('CT-069 · trata 403 em Histórico e não inicia a consulta de relatórios', async () => {
     allowSession = false
     renderRoute(`/sessoes/${finishedId}/historico`)
     expect(await screen.findByText('Você não tem acesso a este recurso.')).toBeVisible()
     expect(screen.queryByText(historicalSession.title)).toBeNull()
     expect(calls.some(({ url }) => url?.endsWith('/reports'))).toBe(false)
+  })
+
+  it('CT-069 · bloqueia solicitação de relatório pela URL de uma sessão alheia', async () => {
+    allowSession = false
+    renderRoute(`/relatorios?sessao=${finishedId}`, ['professor'], principalId)
+    expect(await screen.findByText('Você não tem acesso a este recurso.')).toBeVisible()
+    expect(screen.queryByRole('button', { name: 'Gerar relatório' })).not.toBeInTheDocument()
+    expect(calls.some(({ url }) => url?.endsWith('/reports'))).toBe(false)
+  })
+
+  it.each(['created', 'in_progress'] as const)(
+    'CT-085 · coordenador solicita PDF individual em sessão alheia no estado %s',
+    async (status) => {
+      sessionStatus = status
+      const user = userEvent.setup()
+      renderRoute(`/relatorios?sessao=${finishedId}`, ['coordenador'], principalId)
+      await user.selectOptions(await screen.findByLabelText('Tipo de PDF'), 'individual')
+      const generate = screen.getByRole('button', { name: 'Gerar relatório' })
+      expect(generate).toBeDisabled()
+      await user.selectOptions(screen.getByLabelText('Participante'), 'participation-1')
+      await user.click(generate)
+      const posts = calls.filter(({ method }) => method === 'post')
+      expect(posts).toHaveLength(1)
+      expect(posts[0].url).toBe(`/api/v1/sessions/${finishedId}/reports`)
+      expect(JSON.parse(posts[0].data)).toEqual({
+        type: 'individual',
+        participation_id: 'participation-1',
+      })
+    },
+  )
+
+  it.each([
+    { role: 'professor', owns: true },
+    { role: 'coordenador', owns: false },
+  ])('aplica a propriedade às ações ao vivo para $role', async ({ role, owns }) => {
+    sessionStatus = 'in_progress'
+    ownSession = owns
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(new ReadableStream(), {
+            headers: { 'content-type': 'text/event-stream' },
+          }),
+      ),
+    )
+    const user = userEvent.setup()
+    renderRoute(`/sessoes/${finishedId}/ao-vivo`, [role], principalId)
+    expect(await screen.findByText('Conectado', { exact: true })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Conexão simultânea' })).toBeVisible()
+    if (owns) {
+      const end = await screen.findByRole('button', { name: 'Finalizar sessão' })
+      expect(screen.getByRole('button', { name: 'Editar horário-limite' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Trocar código' })).toBeEnabled()
+      expect(screen.getByRole('button', { name: 'Marcar como analisado' })).toBeEnabled()
+      await user.click(end)
+      expect(calls.some(({ method }) => method === 'post')).toBe(false)
+      await user.click(screen.getByRole('button', { name: 'Confirmar encerramento' }))
+      expect(await screen.findByRole('link', { name: 'Consultar histórico' })).toHaveAttribute(
+        'href',
+        `/sessoes/${finishedId}/historico`,
+      )
+      expect(screen.getByText('Sessão encerrada', { exact: true })).toBeVisible()
+      expect(screen.queryByRole('button', { name: 'Finalizar sessão' })).not.toBeInTheDocument()
+      expect(calls.filter(({ method }) => method === 'post').map(({ url }) => url)).toEqual([
+        `/api/v1/sessions/${finishedId}/end`,
+      ])
+    } else {
+      expect(screen.queryByRole('group', { name: 'Ações da sessão' })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: 'Finalizar sessão' })).not.toBeInTheDocument()
+      expect(
+        screen.queryByRole('button', { name: 'Marcar como analisado' }),
+      ).not.toBeInTheDocument()
+      expect(calls.some(({ method }) => method === 'post' || method === 'patch')).toBe(false)
+    }
   })
 
   it('CT-085 · coordenador solicita relatório de uma sessão alheia', async () => {
@@ -416,7 +591,7 @@ describe('T30 em modo API com transporte simulado', () => {
     renderRoute('/coordenacao', ['coordenador'])
     await screen.findByText(historicalSession.title)
     expect(screen.getByLabelText('Estado')).not.toBeVisible()
-    await user.selectOptions(screen.getByLabelText('Professor'), teacherId)
+    await user.type(screen.getByLabelText('Nome do professor'), 'Professora')
     await user.click(screen.getByText('Mais filtros'))
     await user.type(screen.getByLabelText('Turma'), 'INF-TESTE')
     await user.selectOptions(screen.getByLabelText('Estado'), 'finished')
@@ -426,7 +601,7 @@ describe('T30 em modo API com transporte simulado', () => {
         calls.some(
           ({ url, params }) =>
             url === '/api/v1/coordination/sessions' &&
-            params.teacher_id === teacherId &&
+            params.teacher_name === 'Professora' &&
             params.status === 'finished' &&
             params.class_group === 'INF-TESTE' &&
             params.page === 0,
@@ -440,20 +615,22 @@ describe('T30 em modo API com transporte simulado', () => {
     const { router } = renderRoute('/coordenacao', ['coordenador'])
     expect(await screen.findByText('Relatório solicitado')).toBeVisible()
     expect(calls.some(({ url, params }) => url === '/api/v1/audit' && params.size === 4)).toBe(true)
-    expect(screen.queryByLabelText('ID da sessão')).toBeNull()
+    expect(screen.queryByLabelText('Título da sessão')).toBeNull()
     await user.click(screen.getByRole('link', { name: 'Ver trilha de auditoria completa' }))
     expect(router.state.location.pathname).toBe('/coordenacao/auditoria')
     expect(await screen.findByRole('heading', { name: 'Trilha de auditoria' })).toBeVisible()
     expect(await screen.findByText('Não informado')).toBeVisible()
-    await user.type(screen.getByLabelText('ID da sessão'), finishedId)
-    await user.type(screen.getByLabelText('Ação'), 'report.requested')
+    await user.type(screen.getByLabelText('Título da sessão'), historicalSession.title)
+    await user.type(screen.getByLabelText('Nome do usuário'), 'Professora')
+    await user.selectOptions(screen.getByLabelText('Ação'), 'report.requested')
     await user.click(screen.getByRole('button', { name: 'Filtrar auditoria' }))
     await waitFor(() =>
       expect(
         calls.some(
           ({ url, params }) =>
             url === '/api/v1/audit' &&
-            params.session_id === finishedId &&
+            params.session_title === historicalSession.title &&
+            params.user_name === 'Professora' &&
             params.action === 'report.requested' &&
             params.page === 0,
         ),

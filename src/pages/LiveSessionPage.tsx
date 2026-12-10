@@ -1,5 +1,6 @@
 ﻿import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
+import type { EntryCodeStore } from '@/features/auth/entryCodes'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
@@ -164,7 +165,7 @@ function LiveContent({
   mockConductor?: boolean
   demoCode?: AccessCode
 }) {
-  const codes = useOutletContext<Map<string, AccessCode> | null>()
+  const codes = useOutletContext<EntryCodeStore | null>()
   const control = useRef<ReturnType<typeof watchLive>>(null)
   const lifetime = useRef<AbortController>(null)
   const actionPending = useRef(false)
