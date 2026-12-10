@@ -1,7 +1,7 @@
 # ARGOS Dashboard
 
 Dashboard web para professores e coordenadores acompanharem sessões de avaliação do ARGOS.
-O frontend usa React, TypeScript e Vite. O login é feito pelo Keycloak.
+O frontend usa React, TypeScript e Vite. O acesso abre diretamente o login do Keycloak.
 
 A fonte de verdade do projeto (escopo, requisitos, registro de decisões,
 contratos comuns, arquitetura, modelo de dados e testes) está em
@@ -60,6 +60,8 @@ infra). A porta `8080` é usada pelo `argos-backend`; por isso não suba um
 Keycloak avulso nela.
 
 O Compose importa o realm `argos-dev` e o client público `argos-dashboard`.
+O tema de login ARGOS é configurado no realm. Para um realm já importado, siga
+as [instruções do argos-infra para ativar o tema](https://github.com/Argos-Exam-Monitor-System/argos-infra/blob/develop/docs/infra/tema-login-keycloak.md).
 Use as contas de desenvolvimento da infra e a senha fictícia configurada no
 `.env` da infra. O dashboard lê `realm_access.roles`. Professor e coordenador
 entram em Sessões. O coordenador também tem acesso a Coordenação. O participante
@@ -87,12 +89,14 @@ do frontend e do repositório.
 
 ## Como testar o login
 
-1. Em uma janela anônima, abra `/sessoes`. O dashboard deve levar você a `/login`.
-2. Clique em **Entrar** e autentique-se no Keycloak com `professor-a`.
-   O navegador deve voltar para `/sessoes`.
-3. Recarregue `/sessoes`. Com uma sessão válida, o acesso deve continuar disponível.
-4. Clique em **Sair**. O dashboard deve voltar a `/login`. Abra `/sessoes`
-   novamente e confirme que o login é exigido.
+1. Em uma janela anônima, abra `/login` ou `/sessoes`. O navegador deve abrir
+   automaticamente o login do Keycloak com o tema ARGOS.
+2. No Keycloak local, selecione **Entrar com email e senha** e use a conta
+   `professor-a`. O navegador deve voltar para `/sessoes`.
+3. Abra `/relatorios?sessao=exemplo#pedidos` em uma nova aba. A sessão SSO deve
+   permitir o acesso e preservar o endereço completo.
+4. Clique em **Sair**. O Keycloak retorna a `/login`, que abre um novo login
+   do Keycloak.
 
 ## Scripts
 

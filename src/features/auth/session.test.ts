@@ -28,7 +28,7 @@ describe('Sessão do Keycloak', () => {
     sessionStorage.clear()
   })
 
-  it('configura o fluxo público e abre o login por ação do usuário', async () => {
+  it('abre o fluxo público do Keycloak com PKCE e permite reutilizar o SSO', async () => {
     const client = mockKeycloak(false)
     const session = createSession()
 
@@ -37,18 +37,17 @@ describe('Sessão do Keycloak', () => {
     const redirectUri = window.location.origin + '/sessoes'
     expect(client.init).toHaveBeenCalledWith(
       expect.objectContaining({
-        onLoad: 'check-sso',
         flow: 'standard',
         pkceMethod: 'S256',
         redirectUri,
         checkLoginIframe: false,
       }),
     )
-    expect(client.init.mock.calls[0][0]).not.toHaveProperty('silentCheckSsoRedirectUri')
+    expect(client.init.mock.calls[0][0]).not.toHaveProperty('onLoad')
     expect(client.login).not.toHaveBeenCalled()
 
-    await session.login()
-    expect(client.login).toHaveBeenCalledWith({ prompt: 'login' })
+    await Promise.all([session.login('/login'), session.login('/login')])
+    expect(client.login).toHaveBeenCalledExactlyOnceWith()
   })
 
   it('permite tentar abrir o login novamente após indisponibilidade', async () => {
@@ -57,55 +56,48 @@ describe('Sessão do Keycloak', () => {
 
     await session.initialize()
     vi.mocked(fetch).mockRejectedValueOnce(new Error())
-    await session.login()
+    await session.login('/sessoes')
     expect(session.getStatus()).toBe('sign-in-error')
     expect(client.login).not.toHaveBeenCalled()
 
-    await session.login()
+    await session.login('/sessoes')
     expect(client.login).toHaveBeenCalledOnce()
   })
 
   it.each([
-    { callback: 'code=teste', authenticated: true, status: 'authenticated' },
-    { callback: 'error=login_required', authenticated: false, status: 'anonymous' },
+    { callback: 'code=teste', rejected: false, status: 'authenticated' },
+    { callback: 'error=access_denied', rejected: true, status: 'sign-in-error' },
   ])(
-    'restaura a URL após a verificação SSO com $callback',
-    async ({ callback, authenticated, status }) => {
+    'restaura a URL ao concluir a autenticação com $callback',
+    async ({ callback, rejected, status }) => {
       const path = '/relatorios?sessao=exemplo#pedidos'
       window.history.replaceState(null, '', path)
-      const outgoing = mockKeycloak(false)
-      let finishNavigation!: (authenticated: boolean) => void
-      outgoing.init.mockReturnValue(
-        new Promise((resolve) => {
-          finishNavigation = resolve
-        }),
-      )
-      const beforeNavigation = createSession().initialize()
-      await waitFor(() => expect(outgoing.init).toHaveBeenCalledOnce())
+      mockKeycloak(false)
+      const outgoing = createSession()
+      await outgoing.initialize()
+      await outgoing.login(path)
 
       window.history.replaceState(null, '', `/sessoes#state=teste&${callback}`)
-      const incoming = mockKeycloak(authenticated)
+      const incoming = mockKeycloak(!rejected)
+      if (rejected) incoming.init.mockRejectedValueOnce(new Error())
       const session = createSession()
       await session.initialize()
 
-      expect(incoming.init).toHaveBeenCalledWith(expect.objectContaining({ onLoad: undefined }))
+      expect(incoming.login).not.toHaveBeenCalled()
       expect(session.getStatus()).toBe(status)
       expect(window.location.href).toBe(window.location.origin + path)
       expect(sessionStorage.length).toBe(0)
-
-      finishNavigation(false)
-      await beforeNavigation
     },
   )
 
-  it('exibe indisponibilidade antes de iniciar o redirecionamento SSO', async () => {
+  it('permite recarregar após uma falha na inicialização do adaptador', async () => {
     const client = mockKeycloak(false)
-    vi.mocked(fetch).mockResolvedValueOnce({ ok: false } as Response)
+    client.init.mockRejectedValueOnce(new Error())
     const session = createSession()
     await session.initialize()
 
     expect(session.getStatus()).toBe('unavailable')
-    expect(client.init).not.toHaveBeenCalled()
+    expect(client.login).not.toHaveBeenCalled()
   })
 
   it('encerra a sessão no Keycloak antes de apagar os tokens em memória', async () => {

@@ -8,7 +8,7 @@ import { routes } from '@/routes'
 async function startDashboard() {
   const root = createRoot(document.getElementById('root')!)
   root.render(
-    <main className="login-loading">
+    <main className="auth-status">
       <EstadoConsulta estado="carregando" mensagem="Verificando sessão…" />
     </main>,
   )

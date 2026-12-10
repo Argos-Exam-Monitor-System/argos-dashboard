@@ -49,6 +49,8 @@ A interface deverá permitir:
 
 O professor acessa relatórios das próprias sessões. O coordenador pode solicitar, consultar e baixar relatórios de qualquer sessão, conforme RF-45 e RF-46.
 
+O seletor reúne as páginas devolvidas pela API em uma única lista de sessões. Uma sessão informada na URL continua selecionada enquanto a lista carrega.
+
 O contrato vigente permite solicitar relatórios independentemente do estado da sessão ou da participação. Não introduzir restrições adicionais sem decisão formal.
 
 ### 4.2. Histórico
