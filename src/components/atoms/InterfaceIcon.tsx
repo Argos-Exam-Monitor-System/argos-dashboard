@@ -11,6 +11,8 @@ const paths = {
   volume: 'M3 9v6h4l5 4V5L7 9H3m13 0a4 4 0 0 1 0 6m3-9a8 8 0 0 1 0 12',
   mute: 'M3 9v6h4l5 4V5L7 9H3m13 1 4 4m0-4-4 4',
   down: 'm6 9 6 6 6-6',
+  edit: 'M4 20h4L19 9a2.83 2.83 0 0 0-4-4L4 16v4Zm9.5-13.5 4 4',
+  trash: 'M4 7h16M10 11v6m4-6v6M6 7l1 13h10l1-13M9 7V4h6v3',
   exit: 'M10 17l5-5-5-5m5 5H3m11-8h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5',
 }
 

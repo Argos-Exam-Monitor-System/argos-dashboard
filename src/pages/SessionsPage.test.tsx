@@ -6,7 +6,7 @@ import { env } from '@/config/env'
 import { session } from '@/features/auth/session'
 import { SessionsPage } from '@/pages/SessionsPage'
 import { http } from '@/services/http/cliente'
-import { presetFixtures } from '@/services/presets'
+import { presetFixtures, type Preset, type PresetPage } from '@/services/presets'
 import type { PageSession, SessionCreateRequest } from '@/services/sessions'
 
 const presets = '/api/v1/presets'
@@ -17,6 +17,9 @@ const deadline = '2026-12-03T14:30'
 const originalAdapter = http.defaults.adapter
 const originalMode = env.mockResources
 
+function presetPage(items: Preset[]): PresetPage {
+  return { items, page: 0, size: 200, total_items: items.length, total_pages: 1 }
+}
 function renderSessions() {
   return render(
     <MemoryRouter>
@@ -73,7 +76,7 @@ describe('Sessões no contrato T05', () => {
     const posting = deferred<{ code: string }>()
     let reads = 0
     const adapter = serve((config) => {
-      if (config.url === presets) return presetFixtures
+      if (config.url === presets) return presetPage(presetFixtures)
       expect(config.url).toBe(sessions)
       if (config.method === 'post') return posting.promise
       reads++
@@ -109,7 +112,7 @@ describe('Sessões no contrato T05', () => {
     ['deadline', 'Horário-limite', 'Informe a data e a hora-limite.'],
     ['preset_id', 'Preset', 'Selecione um preset disponível.'],
   ] as const)('CT-013 · exige %s isoladamente', async (missing, label, message) => {
-    const adapter = serve((config) => (config.url === presets ? presetFixtures : empty))
+    const adapter = serve((config) => (config.url === presets ? presetPage(presetFixtures) : empty))
     renderSessions()
     const user = await fill(missing)
     await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
@@ -124,7 +127,7 @@ describe('Sessões no contrato T05', () => {
     [now, 'Informe um horário-limite futuro.'],
     ['2026-12-03T14:31', 'Informe um horário-limite de até quatro horas a partir de agora.'],
   ])('CT-013 · rejeita o horário %s fora da janela de criação', async (value, message) => {
-    const adapter = serve((config) => (config.url === presets ? presetFixtures : empty))
+    const adapter = serve((config) => (config.url === presets ? presetPage(presetFixtures) : empty))
     renderSessions()
     const user = await fill(undefined, value)
     await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
@@ -138,7 +141,8 @@ describe('Sessões no contrato T05', () => {
   it('associa erros aos campos e preserva o formulário até o POST ser aceito', async () => {
     let attempts = 0
     const adapter = serve((config) => {
-      if (config.method !== 'post') return config.url === presets ? presetFixtures : empty
+      if (config.method !== 'post')
+        return config.url === presets ? presetPage(presetFixtures) : empty
       const request: SessionCreateRequest = JSON.parse(config.data)
       expect(request.description).toBe('Texto opcional')
       if (++attempts === 1)
@@ -173,7 +177,7 @@ describe('Sessões no contrato T05', () => {
     serve((config) => {
       if (config.url !== presets) return empty
       if (++reads === 1) throw Error()
-      return []
+      return presetPage([])
     })
     renderSessions()
     expect(await screen.findByText('Não foi possível carregar os presets.')).toBeVisible()
@@ -189,7 +193,7 @@ describe('Sessões no contrato T05', () => {
     const copy = { ...original, id: 'preset-copiado', name: 'Cópia de teste' }
     let stored = [original]
     const adapter = serve((config) => {
-      if (config.url === presets) return stored
+      if (config.url === presets) return presetPage(stored)
       if (config.url === '/api/v1/catalog') return []
       if (config.method === 'put') {
         expect(config.url).toBe(`${presets}/${original.id}`)
@@ -220,7 +224,7 @@ describe('Sessões no contrato T05', () => {
   it('navega entre páginas usando os metadados retornados pela API', async () => {
     const pages: number[] = []
     serve((config) => {
-      if (config.url === presets) return presetFixtures
+      if (config.url === presets) return presetPage(presetFixtures)
       const page: number = config.params.page
       pages.push(page)
       return {
