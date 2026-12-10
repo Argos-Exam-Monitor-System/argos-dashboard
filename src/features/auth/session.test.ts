@@ -7,6 +7,8 @@ vi.mock('keycloak-js', () => ({ default: vi.fn() }))
 function mockKeycloak(authenticated: boolean) {
   const client = {
     idToken: authenticated ? 'id-token' : undefined,
+    token: 'token-de-teste',
+    tokenParsed: { sub: 'docente-de-teste', realm_access: { roles: ['professor'] } },
     init: vi.fn<Keycloak['init']>().mockResolvedValue(authenticated),
     login: vi.fn().mockResolvedValue(undefined),
     logout: vi.fn().mockResolvedValue(undefined),
@@ -105,6 +107,8 @@ describe('Sessão do Keycloak', () => {
     const session = createSession()
 
     await session.initialize()
+    expect(session.getClaims()).toEqual(client.tokenParsed)
+    expect(session.getAccessToken()).toBe(client.token)
     await session.logout()
 
     expect(session.getStatus()).toBe('signing-out')
@@ -113,6 +117,8 @@ describe('Sessão do Keycloak', () => {
       redirectUri: window.location.origin + '/login',
     })
     expect(client.logout).toHaveBeenCalledBefore(client.clearToken)
+    expect(session.getClaims()).toBeUndefined()
+    expect(session.getAccessToken()).toBeUndefined()
   })
 
   it('mantém a aba desconectada após o logout até a próxima autenticação', async () => {
@@ -171,6 +177,9 @@ describe('Sessão do Keycloak', () => {
     client.onTokenExpired?.()
     await waitFor(() => expect(session.getStatus()).toBe('expired'))
     expect(client.clearToken).toHaveBeenCalledOnce()
+    expect(session.getClaims()).toBeUndefined()
+    expect(session.getAccessToken()).toBeUndefined()
+    await expect(session.accessToken()).resolves.toBeUndefined()
   })
 
   it('atende renovação forçada durante uma verificação de validade', async () => {

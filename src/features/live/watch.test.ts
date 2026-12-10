@@ -1,12 +1,16 @@
 ﻿import {
   canConduct,
+  currentConnection,
   evidenceLabel,
+  LiveError,
   participantState,
   type LiveEvent,
   type LiveSource,
 } from '@/features/live/model'
 import { makeMockServer } from '@/features/live/mock'
 import { watchLive } from '@/features/live/watch'
+import { pendingSwitch, type Connection, type Participation } from '@/services/participations'
+import type { AssessmentSession } from '@/services/sessions'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -24,6 +28,91 @@ function observe(source: LiveSource) {
 }
 
 describe('Sessão ao vivo', () => {
+  const connected: Connection = {
+    id: 'conexao-atual',
+    computer: { id: 'computador-atual', hostname: 'LAB-01' },
+    status: 'online',
+    joined_at: '2026-12-03T13:00:00Z',
+    windows_user: 'conta-de-teste',
+    windows_user_mismatch: false,
+    os: 'Windows',
+  }
+  const participation: Participation = {
+    id: 'participacao-de-teste',
+    participant: { id: 'aluno-de-teste', name: 'Aluno de teste', registration: '000' },
+    status: 'approved',
+    late_entry: false,
+    connections: [connected],
+  }
+
+  it.each<{
+    session: AssessmentSession['status']
+    entry: Participation['status']
+    connection: Connection['status']
+    label: string
+  }>([
+    { session: 'created', entry: 'approved', connection: 'online', label: 'Aguardando' },
+    { session: 'in_progress', entry: 'pending', connection: 'offline', label: 'Aguardando' },
+    { session: 'in_progress', entry: 'approved', connection: 'online', label: 'Em prova' },
+    { session: 'in_progress', entry: 'approved', connection: 'offline', label: 'Desconectado' },
+    { session: 'in_progress', entry: 'ended', connection: 'closed', label: 'Encerrada' },
+    { session: 'finished', entry: 'approved', connection: 'online', label: 'Encerrada' },
+    { session: 'finished', entry: 'rejected', connection: 'closed', label: 'Recusada' },
+  ])('exibe $label com sessão $session e participação $entry/$connection', (state) => {
+    const item: Participation = {
+      ...participation,
+      status: state.entry,
+      connections: [{ ...connected, status: state.connection }],
+    }
+    expect(participantState(item, state.session, [], new Map())).toBe(state.label)
+  })
+
+  it('seleciona a conexão atual e só admite a troca aberta que aguarda autorização', () => {
+    const closed: Connection = {
+      ...connected,
+      id: 'conexao-anterior',
+      status: 'closed',
+      awaiting_authorization: true,
+    }
+    const waiting: Connection = {
+      ...connected,
+      id: 'conexao-pendente',
+      awaiting_authorization: true,
+    }
+    const item = { ...participation, connections: [closed, waiting, connected] }
+    expect(currentConnection(item)).toBe(connected)
+    expect(
+      currentConnection({
+        ...item,
+        connections: [{ ...closed, awaiting_authorization: false }, waiting],
+      }),
+    ).toBeUndefined()
+    expect(pendingSwitch(item, waiting.id)).toBe(true)
+    expect(pendingSwitch(item, closed.id)).toBe(false)
+    expect(pendingSwitch(item, connected.id)).toBe(false)
+    expect(pendingSwitch(item, 'conexao-inexistente')).toBe(false)
+    expect(pendingSwitch({ ...item, status: 'pending' }, waiting.id)).toBe(false)
+  })
+
+  it.each([401, 403, 404])('encerra a consulta com %i sem reabrir o stream', async (code) => {
+    vi.useFakeTimers()
+    const source = makeMockServer().source(['professor'], true)
+    const error = new LiveError(code, 'Consulta indisponível')
+    const load = vi.fn().mockRejectedValue(error)
+    const stream = vi.spyOn(source, 'stream')
+    const monitor = observe({ ...source, load })
+    try {
+      await vi.advanceTimersByTimeAsync(9000)
+      expect(monitor.status).toHaveBeenLastCalledWith('error', error)
+      expect(monitor.snapshot).not.toHaveBeenCalled()
+      expect(stream).not.toHaveBeenCalled()
+      expect(load).toHaveBeenCalledOnce()
+    } finally {
+      monitor.abort()
+      vi.useRealTimers()
+    }
+  })
+
   it('calcula dois minutos de pendência sem mudar o estado da API', async () => {
     const data = await makeMockServer()
       .source(['professor'], true)
@@ -33,6 +122,22 @@ describe('Sessão ao vivo', () => {
     expect(evidenceLabel(pending, reference + 120_000)).toBe('Pendente')
     expect(evidenceLabel(pending, reference + 120_001)).toBe('Atrasada')
     expect(pending.evidence?.status).toBe('pending')
+    const evidence = pending.evidence!
+    expect(evidenceLabel({ ...pending, evidence: undefined }, reference)).toBe(
+      'Sem print associado',
+    )
+    expect(
+      evidenceLabel({ ...pending, evidence: { ...evidence, status: 'received' } }, reference),
+    ).toBe('Recebida')
+    expect(
+      evidenceLabel({ ...pending, evidence: { ...evidence, status: 'received_late' } }, reference),
+    ).toBe('Recebida com atraso')
+    expect(
+      evidenceLabel({ ...pending, evidence: { ...evidence, status: 'not_received' } }, reference),
+    ).toBe('Não recebida')
+    expect(
+      evidenceLabel({ ...pending, evidence: { ...evidence, status: 'inconsistent' } }, reference),
+    ).toBe('Inconsistente')
     expect(
       new Set(
         data.participations.map((item) =>
@@ -126,10 +231,29 @@ describe('Sessão ao vivo', () => {
         expect.objectContaining({ reviewed_by: 'professor' }),
       ])
       expect(monitor.alert).not.toHaveBeenCalled()
+      receive({
+        type: 'event',
+        event: {
+          ...gap,
+          id: 'registro',
+          classification: 'record',
+          classification_divergence: false,
+        },
+      })
+      expect(monitor.alert).not.toHaveBeenCalled()
       receive({ type: 'event', event: liveEvent })
       receive({ type: 'event', event: liveEvent })
       receive({ type: 'event', event: { ...liveEvent, reviewed_at: gap.received_at } })
       expect(monitor.alert).toHaveBeenCalledExactlyOnceWith(liveEvent)
+      const divergence: LiveEvent = {
+        ...gap,
+        id: 'divergencia',
+        classification: 'record',
+        classification_divergence: true,
+      }
+      receive({ type: 'event', event: divergence })
+      expect(monitor.alert).toHaveBeenCalledTimes(2)
+      expect(monitor.alert).toHaveBeenLastCalledWith(divergence)
     } finally {
       monitor.abort()
     }
