@@ -7,7 +7,6 @@ import { ResourcePager } from '@/components/molecules/ResourcePager'
 import { SessionLink } from '@/components/molecules/SessionLink'
 import { AuditPreview } from '@/components/organisms/AuditTrail'
 import { env } from '@/config/env'
-import { sessionUuid } from '@/features/live/api'
 import { field, period } from '@/services/filterFields'
 import { reportError } from '@/services/reports'
 import { listSessions, type SessionFilters } from '@/services/sessions'
@@ -26,7 +25,6 @@ export function CoordinationPage() {
   const [query, setQuery] = useState<{
     page: number
     filters: SessionFilters
-    teacherById?: boolean
   }>({
     page: 0,
     filters: {},
@@ -56,7 +54,7 @@ export function CoordinationPage() {
   )
   const results = useResource(load)
   const activeFilters = [
-    query.teacherById,
+    query.filters.teacher_name,
     query.filters.class_group,
     query.filters.status,
     query.filters.from || query.filters.to,
@@ -66,15 +64,11 @@ export function CoordinationPage() {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     try {
-      const explicitId = field(data, 'teacher_uuid')
       const status = field(data, 'status') as SessionFilters['status']
-      if (explicitId && !sessionUuid.test(explicitId))
-        throw new Error('Informe um UUID válido para o professor.')
       setQuery({
         page: 0,
-        teacherById: Boolean(explicitId),
         filters: {
-          teacher_id: explicitId ?? field(data, 'teacher_id'),
+          teacher_name: field(data, 'teacher_name'),
           class_group: field(data, 'class_group'),
           status,
           ...period(data),
@@ -106,24 +100,8 @@ export function CoordinationPage() {
             </div>
             <div className="coord-filter-primary">
               <label>
-                Professor
-                <select
-                  className="project-select"
-                  name="teacher_id"
-                  onChange={(event) => {
-                    const uuid = event.currentTarget.form?.elements.namedItem('teacher_uuid')
-                    if (uuid instanceof HTMLInputElement) uuid.value = ''
-                  }}
-                >
-                  <option value="">Todos os professores</option>
-                  {[...references.people]
-                    .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'))
-                    .map(([id, name]) => (
-                      <option key={id} value={id}>
-                        {name}
-                      </option>
-                    ))}
-                </select>
+                Nome do professor
+                <input type="search" name="teacher_name" maxLength={150} />
               </label>
               <button className="login-action">Filtrar sessões</button>
             </div>
@@ -134,17 +112,6 @@ export function CoordinationPage() {
               </summary>
               <div className="t30-filter-card">
                 <div className="t30-filter-grid">
-                  <div className="session-field">
-                    <label htmlFor="coord-teacher-id">UUID do professor</label>
-                    <input
-                      id="coord-teacher-id"
-                      name="teacher_uuid"
-                      aria-describedby="coord-teacher-uuid-help"
-                    />
-                    <small id="coord-teacher-uuid-help">
-                      Use quando o nome não estiver entre as sessões consultadas.
-                    </small>
-                  </div>
                   <div className="session-field">
                     <label htmlFor="coord-class-group">Turma</label>
                     <input

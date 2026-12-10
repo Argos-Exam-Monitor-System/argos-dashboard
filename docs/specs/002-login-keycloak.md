@@ -19,8 +19,8 @@ usar o access token nas chamadas autorizadas à API Spring.
   memória. A raiz e `/login` levam usuários autenticados a `/sessoes` ou
   `/acesso-negado`, conforme o papel.
 - A ação **Sair** encerra a sessão no Keycloak. O retorno cadastrado em
-  `/login` confirma a saída. A aba só inicia outro acesso quando o usuário
-  clicar em **Entrar novamente**, mesmo que a sessão no SUAP continue ativa.
+  `/login` abre diretamente o login do Keycloak, solicitando autenticação
+  interativa com `prompt=login`.
 - Quando a renovação do token falhar, limpar a sessão, informar a expiração
   e oferecer a opção de entrar novamente. Se houver falha no fluxo de login,
   mostrar uma mensagem com opção de tentar novamente.
@@ -57,8 +57,7 @@ Validar a chamada contra o endpoint real para concluir a issue #2.
 - [ ] Autenticar pelo tema do Keycloak local a partir de `/login` abre `/sessoes`.
 - [ ] Abrir ou recarregar uma rota direta preserva seu endereço completo e
       reaproveita uma sessão SSO válida.
-- [ ] Clicar em **Sair** encerra a sessão e aguarda uma ação para entrar novamente,
-      inclusive após recarregar ou acessar outra rota na mesma aba.
+- [ ] Clicar em **Sair** encerra a sessão e abre diretamente o login do Keycloak.
 - [ ] Uma sessão expirada ou falha no acesso apresenta uma mensagem e uma opção
       de recuperação.
 - [ ] `npm run build`, `npm run lint`, `npm run format:check` e `npm test` passam.

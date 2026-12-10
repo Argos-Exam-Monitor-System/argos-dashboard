@@ -23,5 +23,5 @@ export function RequireSession() {
   if (!isDeniedPage && (!route || !canAccess(claims, route.coordinatorOnly))) {
     return <Navigate to={deniedPath} replace />
   }
-  return <MainLayout key={claims?.sub} />
+  return <MainLayout key={claims?.sub} subject={claims?.sub} />
 }

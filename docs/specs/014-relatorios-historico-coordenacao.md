@@ -264,6 +264,7 @@ Não utilizar dados internos de montagem dos PDFs para construir a interface his
 Parâmetros confirmados:
 
 - `teacher_id`: UUID do professor.
+- `teacher_name`: trecho do nome do professor, sem distinção entre maiúsculas e minúsculas.
 - `class_group`: turma, por igualdade sem distinção entre maiúsculas e minúsculas.
 - `from`: início inclusivo do período de criação.
 - `to`: fim exclusivo do período de criação.
@@ -272,7 +273,7 @@ Parâmetros confirmados:
 - `size`: tamanho entre 1 e 200.
 
 Os filtros são cumulativos.
-Priorizar a seleção pelo nome a partir de referências autorizadas encontradas nas sessões consultadas e oferecer UUID como alternativa. Essas referências não constituem uma lista completa de professores.
+O filtro de professor na interface envia `teacher_name` para consultar todo o histórico institucional.
 
 Reiniciar a paginação ao alterar os filtros.
 
@@ -290,13 +291,15 @@ Parâmetros confirmados:
 
 - `session_id`.
 - `user_id`.
+- `session_title`.
+- `user_name`.
 - `action`.
 - `from`.
 - `to`.
 - `page`.
 - `size`.
 
-Os filtros são exatos e cumulativos. Diferentemente da Coordenação, o contrato atual da auditoria define período inclusivo.
+Os filtros são cumulativos. A interface busca por trecho do título da sessão e do nome do autor, sem distinção entre maiúsculas e minúsculas, e envia o código exato da ação escolhida na lista. O período da auditoria é inclusivo.
 
 Apresentar os registros na ordem retornada pela API: `occurred_at` decrescente, com desempate por `id`.
 

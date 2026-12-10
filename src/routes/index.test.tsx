@@ -381,15 +381,13 @@ describe('T30 em modo API com transporte simulado', () => {
   })
 
   it.each(['/login', '/sessoes'])(
-    'aguarda uma ação para entrar novamente ao abrir %s após sair',
+    'abre o login do Keycloak ao retornar para %s depois de sair',
     async (path) => {
       vi.mocked(useSessionStatus).mockReturnValue('signed-out')
       renderRoute(path)
-      expect(screen.getByRole('status')).toHaveTextContent('Você saiu do ARGOS.')
+      expect(screen.getByRole('status')).toHaveTextContent('Abrindo o login do Keycloak…')
       expect(screen.queryByRole('navigation')).toBeNull()
-      expect(session.login).not.toHaveBeenCalled()
-      await userEvent.click(screen.getByRole('button', { name: 'Entrar novamente' }))
-      expect(session.login).toHaveBeenCalledExactlyOnceWith(path)
+      await waitFor(() => expect(session.login).toHaveBeenCalledExactlyOnceWith(path))
     },
   )
 
@@ -593,7 +591,7 @@ describe('T30 em modo API com transporte simulado', () => {
     renderRoute('/coordenacao', ['coordenador'])
     await screen.findByText(historicalSession.title)
     expect(screen.getByLabelText('Estado')).not.toBeVisible()
-    await user.selectOptions(screen.getByLabelText('Professor'), teacherId)
+    await user.type(screen.getByLabelText('Nome do professor'), 'Professora')
     await user.click(screen.getByText('Mais filtros'))
     await user.type(screen.getByLabelText('Turma'), 'INF-TESTE')
     await user.selectOptions(screen.getByLabelText('Estado'), 'finished')
@@ -603,7 +601,7 @@ describe('T30 em modo API com transporte simulado', () => {
         calls.some(
           ({ url, params }) =>
             url === '/api/v1/coordination/sessions' &&
-            params.teacher_id === teacherId &&
+            params.teacher_name === 'Professora' &&
             params.status === 'finished' &&
             params.class_group === 'INF-TESTE' &&
             params.page === 0,
@@ -617,20 +615,22 @@ describe('T30 em modo API com transporte simulado', () => {
     const { router } = renderRoute('/coordenacao', ['coordenador'])
     expect(await screen.findByText('Relatório solicitado')).toBeVisible()
     expect(calls.some(({ url, params }) => url === '/api/v1/audit' && params.size === 4)).toBe(true)
-    expect(screen.queryByLabelText('ID da sessão')).toBeNull()
+    expect(screen.queryByLabelText('Título da sessão')).toBeNull()
     await user.click(screen.getByRole('link', { name: 'Ver trilha de auditoria completa' }))
     expect(router.state.location.pathname).toBe('/coordenacao/auditoria')
     expect(await screen.findByRole('heading', { name: 'Trilha de auditoria' })).toBeVisible()
     expect(await screen.findByText('Não informado')).toBeVisible()
-    await user.type(screen.getByLabelText('ID da sessão'), finishedId)
-    await user.type(screen.getByLabelText('Ação'), 'report.requested')
+    await user.type(screen.getByLabelText('Título da sessão'), historicalSession.title)
+    await user.type(screen.getByLabelText('Nome do usuário'), 'Professora')
+    await user.selectOptions(screen.getByLabelText('Ação'), 'report.requested')
     await user.click(screen.getByRole('button', { name: 'Filtrar auditoria' }))
     await waitFor(() =>
       expect(
         calls.some(
           ({ url, params }) =>
             url === '/api/v1/audit' &&
-            params.session_id === finishedId &&
+            params.session_title === historicalSession.title &&
+            params.user_name === 'Professora' &&
             params.action === 'report.requested' &&
             params.page === 0,
         ),

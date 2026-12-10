@@ -1,6 +1,7 @@
 import { isAxiosError } from 'axios'
 import { useCallback, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
+import type { EntryCodeStore } from '@/features/auth/entryCodes'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
 import { PageHeading } from '@/components/molecules/PageHeading'
@@ -162,7 +163,7 @@ export function WaitingRoomPage() {
 }
 
 function WaitingRoom({ id }: { id: string }) {
-  const sessionCodes = useOutletContext<Map<string, AccessCode> | null>()
+  const sessionCodes = useOutletContext<EntryCodeStore | null>()
   const [code, setCode] = useState(() => sessionCodes?.get(id))
   const endpoint = `${sessionsEndpoint}/${id}`
   const loadSession = useCallback(

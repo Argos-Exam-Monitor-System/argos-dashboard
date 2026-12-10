@@ -30,7 +30,7 @@
   font-size: 14px;
 }
 
-.coord-filter-primary select {
+.coord-filter-primary input {
   width: 15rem;
   max-width: 100%;
   min-height: 48px;
@@ -46,8 +46,9 @@
     sans-serif;
 }
 
-.coord-filter-primary select::picker-icon {
-  color: var(--pergaminho);
+.coord-filter-primary input:focus-visible {
+  outline: 2px solid var(--papiro);
+  outline-offset: 2px;
 }
 
 .coord-filter-primary .login-action {
@@ -338,7 +339,7 @@
   }
 
   .coord-filter-primary label,
-  .coord-filter-primary select {
+  .coord-filter-primary input {
     width: 100%;
   }
 }
