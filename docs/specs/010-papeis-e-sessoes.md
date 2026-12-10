@@ -41,6 +41,8 @@ Tratar carregamento, vazio e erro com **Tentar novamente**. Usar os metadados do
 | Horário-limite | `deadline`    | Obrigatório. Converter a data e hora local para ISO-8601 em UTC. |
 | Preset         | `preset_id`   | Obrigatório. Enviar o UUID do preset escolhido.                  |
 
+Para o horário-limite, selecionar hora e minuto. Ao enviar o formulário, combinar o horário selecionado com a data atual no fuso local do navegador.
+
 O seletor começa sem valor e usa a lista de presets disponíveis. Apresentar carregamento, ausência de opções e erro com recarga. Impedir o envio até existir uma seleção válida. Mostrar erros perto dos campos, impedir submissões duplicadas enquanto aguarda a resposta e preservar os valores se a criação falhar. Quando o backend devolver ProblemDetail com erros por campo, apresentá-los no formulário.
 
 Ao criar, confirmar o sucesso e atualizar a listagem. O `201` retorna o código de ingresso. Como proposta de interface, exibir o código recém-retornado na confirmação, sem persistir no armazenamento do navegador. A listagem não retorna esse código.

@@ -13,7 +13,7 @@ const presets = '/api/v1/presets'
 const sessions = '/api/v1/sessions'
 const empty: PageSession = { items: [], page: 0, size: 10, total_pages: 0, total_items: 0 }
 const now = '2026-12-03T10:30'
-const deadline = '2026-12-03T14:30'
+const deadline = '14:30'
 const originalAdapter = http.defaults.adapter
 const originalMode = env.mockResources
 
@@ -95,7 +95,7 @@ describe('Sessões no contrato T05', () => {
     expect(JSON.parse(posts()[0][0].data)).toEqual({
       title: 'Avaliação prática',
       class_group: 'INF-3A',
-      deadline: new Date(deadline).toISOString(),
+      deadline: new Date('2026-12-03T14:30').toISOString(),
       preset_id: presetFixtures[0].id,
     })
     posting.resolve({ code: 'K7M2QX' })
@@ -109,7 +109,7 @@ describe('Sessões no contrato T05', () => {
   })
 
   it.each([
-    ['deadline', 'Horário-limite', 'Informe a data e a hora-limite.'],
+    ['deadline', 'Horário-limite', 'Informe o horário-limite.'],
     ['preset_id', 'Preset', 'Selecione um preset disponível.'],
   ] as const)('CT-013 · exige %s isoladamente', async (missing, label, message) => {
     const adapter = serve((config) => (config.url === presets ? presetPage(presetFixtures) : empty))
@@ -123,9 +123,9 @@ describe('Sessões no contrato T05', () => {
   })
 
   it.each([
-    ['2026-12-03T10:29', 'Informe um horário-limite futuro.'],
-    [now, 'Informe um horário-limite futuro.'],
-    ['2026-12-03T14:31', 'Informe um horário-limite de até quatro horas a partir de agora.'],
+    ['10:29', 'Informe um horário-limite futuro.'],
+    ['10:30', 'Informe um horário-limite futuro.'],
+    ['14:31', 'Informe um horário-limite de até quatro horas a partir de agora.'],
   ])('CT-013 · rejeita o horário %s fora da janela de criação', async (value, message) => {
     const adapter = serve((config) => (config.url === presets ? presetPage(presetFixtures) : empty))
     renderSessions()
@@ -136,6 +136,30 @@ describe('Sessões no contrato T05', () => {
     expect(field).toHaveFocus()
     expect(field).toHaveValue(value)
     expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+  })
+
+  it('usa a data local do envio se o formulário ficar aberto durante a virada do dia', async () => {
+    vi.mocked(Date.now).mockReturnValue(new Date('2026-12-03T23:59').getTime())
+    const adapter = serve((config) => {
+      if (config.url === presets) return presetPage(presetFixtures)
+      return config.method === 'post' ? { code: 'ABC123' } : empty
+    })
+    renderSessions()
+    const user = await fill(undefined, '00:30')
+    const send = screen.getByRole('button', { name: /Criar sessão/ })
+
+    await user.click(send)
+    expect(screen.getByLabelText('Horário-limite')).toHaveAccessibleDescription(
+      'Informe um horário-limite futuro.',
+    )
+    expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+
+    vi.mocked(Date.now).mockReturnValue(new Date('2026-12-04T00:01').getTime())
+    await user.click(send)
+    expect(await screen.findByText('ABC123')).toBeVisible()
+    const post = adapter.mock.calls.find(([config]) => config.method === 'post')?.[0]
+    expect(JSON.parse(post?.data).deadline).toBe(new Date('2026-12-04T00:30').toISOString())
+    expect(screen.getByLabelText('Horário-limite')).toHaveValue('')
   })
 
   it('associa erros aos campos e preserva o formulário até o POST ser aceito', async () => {

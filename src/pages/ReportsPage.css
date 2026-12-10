@@ -1,5 +1,5 @@
 .reports-controls,
-.reports-controls .t30-filter {
+.reports-controls .report-request {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -9,25 +9,11 @@
   max-width: 100%;
 }
 
-.reports-field,
 .reports-controls .report-request label {
   display: grid;
   gap: 6px;
   color: var(--pergaminho);
   font-size: 14px;
-}
-
-.reports-picker {
-  width: min(13rem, 100%);
-  min-width: 0;
-}
-
-.reports-picker select {
-  width: 100%;
-}
-
-.reports-picker-feedback:not(:empty) {
-  margin-top: 8px;
 }
 
 .reports-controls select {
@@ -37,10 +23,6 @@
   border-radius: 8px;
   color: var(--papiro);
   background: var(--tinta);
-  font:
-    400 1rem Outfit,
-    system-ui,
-    sans-serif;
   color-scheme: dark;
 }
 
@@ -67,27 +49,97 @@
 
 .reports-content {
   display: grid;
-  grid-template-columns: minmax(0, 62fr) minmax(0, 38fr);
+  grid-template-columns: minmax(220px, 290px) minmax(0, 1fr);
   align-items: start;
-  gap: 32px;
+  gap: 24px;
   padding-block: 32px 40px;
 }
 
-.reports-content h2 {
+.reports-sessions,
+.reports-list {
+  min-width: 0;
+}
+
+.reports-teacher-filter,
+.reports-session-search {
+  margin-block-end: 8px;
+}
+
+.reports-teacher-filter label {
+  width: 100%;
+}
+
+.reports-sessions-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-block: 8px 12px;
+}
+
+.reports-sessions-heading h2 {
   margin: 0;
   font-size: 20px;
   font-weight: 500;
-  line-height: 1.25;
 }
 
-.reports-list {
-  min-width: 0;
+.reports-sessions-heading .workflow-link {
+  font-size: 14px;
+}
+
+.reports-session-list {
+  display: grid;
+  gap: 4px;
+  max-block-size: 34rem;
+  margin: 0;
+  padding: 3px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.reports-session-link {
+  display: grid;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--tinta);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.reports-session-link:hover {
+  background: var(--pergaminho);
+}
+
+.reports-session-link:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: 1px;
+}
+
+.reports-session-link small {
+  color: var(--tinta-suave);
+}
+
+.reports-session-link[aria-current='true'] {
+  background: var(--tinta);
+  color: var(--papiro);
+}
+
+.reports-session-link[aria-current='true'] small {
+  color: var(--pergaminho);
 }
 
 .reports-list .t30-toolbar button {
   color: var(--tinta-suave);
   font-size: 14px;
   font-weight: 500;
+}
+
+.reports-list .report-orders {
+  max-block-size: 34rem;
+  overflow-y: auto;
 }
 
 .reports-list .t30-row-actions {
@@ -116,51 +168,26 @@
   background: #a94612;
 }
 
-.reports-help {
-  min-width: 0;
-  padding: 24px;
-  border-radius: 8px;
-  background: var(--pergaminho);
-}
-
-.reports-help img {
-  display: block;
-  margin: 0 0 16px;
-}
-
-.reports-help h2 {
-  font-size: 18px;
-}
-
-.reports-help ul {
-  margin: 16px 0 12px;
-  padding-inline-start: 19px;
-}
-
-.reports-help li + li {
-  margin-block-start: 6px;
-}
-
-.reports-help p,
 .reports-demo {
+  grid-column: 1 / -1;
   margin: 0;
   color: var(--tinta-suave);
   font-size: 14px;
 }
 
-.reports-demo {
-  grid-column: 1 / -1;
-}
-
 @media (max-width: 760px) {
   .reports-controls,
-  .reports-controls .t30-filter {
+  .reports-controls .report-request {
     justify-content: flex-start;
   }
 
   .reports-content {
     grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
+  }
+
+  .reports-session-list,
+  .reports-list .report-orders {
+    max-block-size: 16rem;
   }
 
   .reports-list .t30-row-actions {
@@ -170,13 +197,8 @@
 
 @media (max-width: 520px) {
   .reports-controls,
-  .reports-picker {
-    width: 100%;
-  }
-
-  .reports-picker select,
-  .reports-controls .t30-filter label,
-  .reports-controls .t30-filter {
+  .reports-controls .report-request,
+  .reports-controls .report-request label {
     width: 100%;
   }
 }

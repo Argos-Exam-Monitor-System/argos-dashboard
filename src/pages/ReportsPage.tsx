@@ -1,6 +1,5 @@
-import { useCallback, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import argosEye from '@/assets/argos-login-icon.svg'
+import { useCallback, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { SessionHeading } from '@/components/molecules/SessionHeading'
@@ -9,198 +8,190 @@ import { env } from '@/config/env'
 import { sessionUuid } from '@/features/live/api'
 import { LiveError } from '@/features/live/model'
 import { makeMockServer } from '@/features/live/mock'
-import {
-  getSessionDetails,
-  findMockSession,
-  listSessions,
-  type AssessmentSession,
-} from '@/services/sessions'
+import { reportSessionPath } from '@/routes/dashboard'
+import { getSessionDetails, findMockSession, listAllSessions } from '@/services/sessions'
 import { reportError } from '@/services/reports'
 import { useResource } from '@/services/useResource'
 import { useDashboardIdentity } from '@/services/useSessionAccess'
 import './ReportsHistoryCoordination.css'
 import './ReportsPage.css'
+
+const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short' })
+const teacherNames = new Intl.Collator('pt-BR')
+
+function searchableTitle(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR')
+}
+
 export function ReportsPage() {
-  const [params, setParams] = useSearchParams()
-  const selected = params.get('sessao') ?? ''
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [requestTarget, setRequestTarget] = useState<HTMLDivElement | null>(null)
+  const [titleQuery, setTitleQuery] = useState('')
+  const requestedSession = params.get('sessao') ?? ''
   const {
     teacher: { id, name },
     coordinator,
   } = useDashboardIdentity()
-  const load = useCallback(
-    async (signal: AbortSignal) => {
-      const sessions = new Map<string, AssessmentSession>()
-      let page = 0
-      let totalPages = 1
-      while (page < totalPages) {
-        const result = await listSessions({ id, name }, coordinator, {}, page, 200, signal)
-        for (const item of result.items) sessions.set(item.id, item)
-        totalPages = result.total_pages
-        page += 1
-      }
-      return [...sessions.values()]
-    },
+  const loadSessions = useCallback(
+    (signal: AbortSignal) => listAllSessions({ id, name }, coordinator, {}, signal),
     [id, name, coordinator],
   )
-  const listing = useResource(load)
-  const items = listing.status === 'ready' ? listing.data : []
+  const listing = useResource(loadSessions)
+  const sessions = listing.status === 'ready' ? listing.data : []
+  const teachers = new Map(sessions.map(({ teacher }) => [teacher.id, teacher.name]))
+  const requestedTeacher = coordinator ? (params.get('professor') ?? '') : ''
+  const teacherFilter = teachers.has(requestedTeacher) ? requestedTeacher : ''
+  const sessionsByTeacher = teacherFilter
+    ? sessions.filter((item) => item.teacher.id === teacherFilter)
+    : sessions
+  const query = searchableTitle(titleQuery.trim())
+  const visibleSessions = query
+    ? sessionsByTeacher.filter((item) => searchableTitle(item.title).includes(query))
+    : sessionsByTeacher
+  const waitingForFilter = requestedTeacher && listing.status === 'loading'
+  const matchesFilter =
+    !teacherFilter || sessionsByTeacher.some((item) => item.id === requestedSession)
+  const selected = !waitingForFilter && matchesFilter ? requestedSession : ''
 
-  const picker = (
-    <div className="reports-picker">
-      <label className="reports-field">
-        Sessão
-        <select
-          className="project-select"
-          value={selected}
-          onChange={(event) => setParams(event.target.value ? { sessao: event.target.value } : {})}
-        >
-          <option value="">Selecione uma sessão</option>
-          {selected && !items.some(({ id }) => id === selected) && (
-            <option value={selected}>Sessão selecionada</option>
-          )}
-          {items.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.title}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="reports-picker-feedback">
-        {listing.status === 'loading' && (
-          <EstadoConsulta estado="carregando" mensagem="Carregando sessões…" />
-        )}
-        {listing.status === 'error' && (
-          <ResourceError
-            message={reportError(listing.error, 'Não foi possível carregar as sessões.')}
-            retry={listing.reload}
-          />
-        )}
-        {listing.status === 'ready' && items.length === 0 && (
-          <EstadoConsulta estado="vazio" mensagem="Nenhuma sessão disponível." />
-        )}
-      </div>
-    </div>
-  )
-  return selected ? (
-    <ReportContext key={selected} id={selected} picker={picker} />
-  ) : (
-    <ReportsLayout picker={picker} />
-  )
-}
+  function filterByTeacher(teacherId: string) {
+    const currentSession = sessions.find((item) => item.id === selected)
+    const nextSession = !teacherId || currentSession?.teacher.id === teacherId ? selected : ''
+    void navigate(reportSessionPath(nextSession, teacherId))
+  }
 
-function ReportContext({ id, picker }: { id: string; picker: ReactNode }) {
-  const {
-    teacher: { id: teacherId, name },
-    coordinator,
-  } = useDashboardIdentity()
-  const load = useCallback(
+  const loadDetail = useCallback(
     async (signal: AbortSignal) => {
+      if (!selected) return
       if (env.mockResources) {
-        const assessment = findMockSession(id, { id: teacherId, name }, coordinator)
+        const assessment = findMockSession(selected, { id, name }, coordinator)
         if (!assessment) throw new LiveError(404, 'Sessão não encontrada.')
         const { participations } = await makeMockServer().source(['professor'], true).load(signal)
         return { assessment, participations }
       }
-      if (!sessionUuid.test(id)) throw new LiveError(404, 'Sessão não encontrada.')
-      return getSessionDetails(id, signal)
+      if (!sessionUuid.test(selected)) throw new LiveError(404, 'Sessão não encontrada.')
+      return getSessionDetails(selected, signal)
     },
-    [id, teacherId, name, coordinator],
+    [selected, id, name, coordinator],
   )
-  const detail = useResource(load)
-  if (detail.status === 'loading')
-    return (
-      <ReportsLayout
-        picker={picker}
-        list={<EstadoConsulta estado="carregando" mensagem="Carregando sessão…" />}
-      />
-    )
-  if (detail.status === 'error')
-    return (
-      <ReportsLayout
-        picker={picker}
-        list={
-          <ResourceError
-            message={reportError(detail.error, 'Não foi possível carregar a sessão.')}
-            retry={detail.reload}
-          />
-        }
-      />
-    )
-  const { assessment, participations } = detail.data
-  return (
-    <SessionReports
-      id={id}
-      participations={participations}
-      renderLayout={(request, list) => (
-        <ReportsLayout
-          assessment={assessment}
-          participantCount={participations.length}
-          picker={picker}
-          request={request}
-          list={list}
-        />
-      )}
-    />
-  )
-}
+  const detail = useResource(loadDetail)
+  const context = detail.status === 'ready' ? detail.data : undefined
 
-function ReportsLayout({
-  assessment,
-  participantCount = 0,
-  picker,
-  request,
-  list,
-}: {
-  assessment?: AssessmentSession
-  participantCount?: number
-  picker: ReactNode
-  request?: ReactNode
-  list?: ReactNode
-}) {
   return (
     <>
       <SessionHeading
         pageTitle="Relatórios"
-        assessment={assessment}
-        participantCount={participantCount}
-        subtitle={
-          !assessment
-            ? 'Selecione uma sessão para gerar PDFs e acompanhar seus pedidos.'
-            : undefined
-        }
+        assessment={context?.assessment}
+        participantCount={context?.participations.length}
       >
-        <div className="reports-controls">
-          {picker}
-          {request}
-        </div>
+        {context && <div className="reports-controls" ref={setRequestTarget} />}
       </SessionHeading>
       <div className="container reports-content">
+        <nav className="reports-sessions" aria-labelledby="reports-sessions-title">
+          {coordinator && teachers.size > 0 && (
+            <div className="t30-filter reports-teacher-filter">
+              <label>
+                Professor
+                <select
+                  className="project-select"
+                  value={teacherFilter}
+                  onChange={(event) => filterByTeacher(event.currentTarget.value)}
+                >
+                  <option value="">Todos os professores</option>
+                  {[...teachers]
+                    .sort(([, first], [, second]) => teacherNames.compare(first, second))
+                    .map(([teacherId, teacherName]) => (
+                      <option key={teacherId} value={teacherId}>
+                        {teacherName}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            </div>
+          )}
+          <div className="reports-sessions-heading">
+            <h2 id="reports-sessions-title">Sessões</h2>
+            {selected && (
+              <Link className="workflow-link" to={reportSessionPath('', teacherFilter)}>
+                Limpar seleção
+              </Link>
+            )}
+          </div>
+          <div className="session-field reports-session-search">
+            <label htmlFor="reports-session-title">Buscar por título</label>
+            <input
+              id="reports-session-title"
+              type="search"
+              value={titleQuery}
+              onChange={(event) => setTitleQuery(event.currentTarget.value)}
+            />
+          </div>
+          {listing.status === 'loading' && (
+            <EstadoConsulta estado="carregando" mensagem="Carregando sessões…" />
+          )}
+          {listing.status === 'error' && (
+            <ResourceError
+              message={reportError(listing.error, 'Não foi possível carregar as sessões.')}
+              retry={listing.reload}
+            />
+          )}
+          {listing.status === 'ready' &&
+            (visibleSessions.length ? (
+              <ul className="reports-session-list">
+                {visibleSessions.map((item) => (
+                  <li key={item.id}>
+                    <Link
+                      className="reports-session-link"
+                      to={reportSessionPath(item.id, teacherFilter)}
+                      aria-current={item.id === selected ? 'true' : undefined}
+                    >
+                      <span>{item.title}</span>
+                      <small>
+                        {item.class_group} ·{' '}
+                        <time dateTime={item.created_at}>
+                          {date.format(new Date(item.created_at))}
+                        </time>
+                      </small>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <EstadoConsulta
+                estado="vazio"
+                mensagem={query ? 'Nenhuma sessão com esse título.' : 'Nenhuma sessão disponível.'}
+              />
+            ))}
+        </nav>
         <div className="reports-list">
-          {list ?? (
+          {context ? (
+            <SessionReports
+              key={selected}
+              id={selected}
+              participations={context.participations}
+              requestTarget={requestTarget}
+            />
+          ) : (
             <section className="report-orders-panel" aria-label="Pedidos de relatório">
               <div className="t17-section-heading t30-toolbar">
                 <h2>Pedidos de relatório</h2>
               </div>
-              <EstadoConsulta
-                estado="vazio"
-                mensagem="Selecione uma sessão para consultar os pedidos."
-              />
+              {!selected ? (
+                <EstadoConsulta
+                  estado="vazio"
+                  mensagem="Selecione uma sessão para consultar os pedidos."
+                />
+              ) : detail.status === 'error' ? (
+                <ResourceError
+                  message={reportError(detail.error, 'Não foi possível carregar a sessão.')}
+                  retry={detail.reload}
+                />
+              ) : (
+                <EstadoConsulta estado="carregando" mensagem="Carregando sessão…" />
+              )}
             </section>
           )}
         </div>
-        <aside className="reports-help" aria-labelledby="reports-help-title">
-          <img src={argosEye} alt="" width={48} height={48} />
-          <h2 id="reports-help-title">O que vai no relatório</h2>
-          <ul>
-            <li>Sessão, horários e participantes no PDF geral</li>
-            <li>Alertas e capturas de tela, quando disponíveis</li>
-            <li>Eventos em ordem e computadores usados no PDF individual</li>
-          </ul>
-          <p>
-            A geração roda em segundo plano. Você pode continuar usando o painel e acompanhar o
-            status nesta tela.
-          </p>
-        </aside>
         {env.mockResources && (
           <p className="reports-demo">Sessões e pedidos são dados de demonstração.</p>
         )}
