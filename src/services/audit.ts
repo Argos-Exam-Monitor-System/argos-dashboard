@@ -15,6 +15,8 @@ export interface AuditEntry {
 export interface AuditFilters {
   session_id?: string
   user_id?: string
+  session_title?: string
+  user_name?: string
   action?: string
   from?: string
   to?: string
@@ -28,17 +30,20 @@ interface AuditPage {
   total_pages: number
 }
 
-const demoEntries: AuditEntry[] = [
+const demoEntries = [
   {
     id: 'demo-audit',
     action: 'report.requested',
     entity: 'report',
     entity_id: 'd0000000-0000-4000-8000-000000000003',
     user_id: 'd0000000-0000-4000-8000-000000000001',
+    session_id: 'd0000000-0000-4000-8000-000000000002',
+    session_title: 'Prova 2 · Redes I',
+    user_name: 'Docente de demonstração',
     occurred_at: '2026-12-01T13:00:00Z',
     details: { type: 'general' },
   },
-]
+] satisfies (AuditEntry & { session_title: string; user_name: string })[]
 
 export async function listAudit(
   filters: AuditFilters,
@@ -55,6 +60,10 @@ export async function listAudit(
     (entry) =>
       (!filters.session_id || entry.session_id === filters.session_id) &&
       (!filters.user_id || entry.user_id === filters.user_id) &&
+      (!filters.session_title ||
+        entry.session_title.toLowerCase().includes(filters.session_title.toLowerCase())) &&
+      (!filters.user_name ||
+        entry.user_name.toLowerCase().includes(filters.user_name.toLowerCase())) &&
       (!filters.action || entry.action === filters.action) &&
       (!filters.from || Date.parse(entry.occurred_at) >= Date.parse(filters.from)) &&
       (!filters.to || Date.parse(entry.occurred_at) <= Date.parse(filters.to)),

@@ -15,27 +15,8 @@ export function SessionFeedback({ status }: { status: Exclude<SessionStatus, 'au
   const returnPath = pathname + search + hash
 
   useEffect(() => {
-    if (status === 'anonymous') void session.login(returnPath)
+    if (status === 'anonymous' || status === 'signed-out') void session.login(returnPath)
   }, [status, returnPath])
-
-  if (status === 'signed-out') {
-    return (
-      <main className="auth-status">
-        <div>
-          <p className="panel" role="status">
-            Você saiu do ARGOS.
-          </p>
-          <button
-            className="login-action"
-            type="button"
-            onClick={() => void session.login(returnPath)}
-          >
-            Entrar novamente
-          </button>
-        </div>
-      </main>
-    )
-  }
 
   if (
     status === 'expired' ||

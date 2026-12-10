@@ -5,7 +5,6 @@ import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { PeriodFields } from '@/components/molecules/PeriodFields'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { ResourcePager } from '@/components/molecules/ResourcePager'
-import { sessionUuid } from '@/features/live/api'
 import { auditTrailPath } from '@/routes/dashboard'
 import { listAudit, type AuditFilters } from '@/services/audit'
 import { field, period } from '@/services/filterFields'
@@ -100,14 +99,14 @@ export function AuditTrail({ people }: { people: ReadonlyMap<string, string> }) 
     event.preventDefault()
     const data = new FormData(event.currentTarget)
     try {
-      const session_id = field(data, 'session_id')
-      const user_id = field(data, 'user_id')
-      if ([session_id, user_id].some((value) => value && !sessionUuid.test(value))) {
-        throw new Error('Informe identificadores UUID válidos para sessão e usuário.')
-      }
       setQuery({
         page: 0,
-        filters: { session_id, user_id, action: field(data, 'action'), ...period(data) },
+        filters: {
+          session_title: field(data, 'session_title'),
+          user_name: field(data, 'user_name'),
+          action: field(data, 'action'),
+          ...period(data),
+        },
       })
       setValidation('')
     } catch (error) {
@@ -129,21 +128,23 @@ export function AuditTrail({ people }: { people: ReadonlyMap<string, string> }) 
         <h2 id="audit-filters">Filtros da auditoria</h2>
         <div className="t30-filter-grid">
           <div className="session-field">
-            <label htmlFor="audit-session">ID da sessão</label>
-            <input id="audit-session" name="session_id" />
+            <label htmlFor="audit-session">Título da sessão</label>
+            <input id="audit-session" type="search" name="session_title" maxLength={200} />
           </div>
           <div className="session-field">
-            <label htmlFor="audit-user">ID do usuário</label>
-            <input id="audit-user" name="user_id" />
+            <label htmlFor="audit-user">Nome do usuário</label>
+            <input id="audit-user" type="search" name="user_name" maxLength={150} />
           </div>
           <div className="session-field">
             <label htmlFor="audit-action">Ação</label>
-            <input
-              id="audit-action"
-              name="action"
-              maxLength={80}
-              placeholder="Ex.: report.requested"
-            />
+            <select id="audit-action" name="action">
+              <option value="">Todas as ações</option>
+              {[...actions].map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
         <PeriodFields
