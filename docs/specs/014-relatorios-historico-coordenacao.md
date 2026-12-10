@@ -49,7 +49,11 @@ A interface deverá permitir:
 
 O professor acessa relatórios das próprias sessões. O coordenador pode solicitar, consultar e baixar relatórios de qualquer sessão, conforme RF-45 e RF-46.
 
-O seletor reúne as páginas devolvidas pela API em uma única lista de sessões. Uma sessão informada na URL continua selecionada enquanto a lista carrega.
+A lista lateral reúne as páginas devolvidas pela API em uma única lista de sessões. A sessão selecionada na URL fica destacada na lista e determina quais pedidos são exibidos.
+
+Na visão de coordenação, o seletor acima da lista reúne os professores responsáveis pelas sessões disponíveis. O filtro começa em **Todos os professores**. Ao trocar de professor, a sessão selecionada é mantida quando ainda corresponde ao filtro.
+
+A busca por título fica acima da lista e funciona em conjunto com o filtro de professor. As listas de sessões e pedidos têm altura limitada e rolagem própria.
 
 O contrato vigente permite solicitar relatórios independentemente do estado da sessão ou da participação. Não introduzir restrições adicionais sem decisão formal.
 
@@ -85,7 +89,7 @@ Apresentar as sessões de todos os professores, incluindo sessões criadas, em a
 
 Disponibilizar os filtros confirmados pela T28:
 
-- Professor responsável.
+- Nome do professor.
 - Turma.
 - Período de criação da sessão.
 - Estado da sessão.
@@ -264,7 +268,6 @@ Não utilizar dados internos de montagem dos PDFs para construir a interface his
 Parâmetros confirmados:
 
 - `teacher_id`: UUID do professor.
-- `teacher_name`: trecho do nome do professor, sem distinção entre maiúsculas e minúsculas.
 - `class_group`: turma, por igualdade sem distinção entre maiúsculas e minúsculas.
 - `from`: início inclusivo do período de criação.
 - `to`: fim exclusivo do período de criação.
@@ -272,8 +275,7 @@ Parâmetros confirmados:
 - `page`: página iniciada em zero.
 - `size`: tamanho entre 1 e 200.
 
-Os filtros são cumulativos.
-O filtro de professor na interface envia `teacher_name` para consultar todo o histórico institucional.
+Os filtros de nome do professor, turma, período e estado da interface são cumulativos. Na busca por nome, o dashboard aplica os demais filtros na API, reúne as páginas correspondentes e filtra por trecho do nome sem distinção entre maiúsculas e minúsculas.
 
 Reiniciar a paginação ao alterar os filtros.
 
@@ -404,11 +406,13 @@ As interfaces devem funcionar por teclado, com foco visível, rótulos acessíve
 
 Estados de relatório não devem depender exclusivamente de cor para serem compreendidos.
 
-Na tela de Relatórios, a faixa escura do protótipo segue o padrão do Ao vivo, com o estado e seu horário, o título da sessão e os campos Participantes, Turma e Professor responsável. A seleção da sessão e a geração de PDF ficam à direita. Abaixo, os pedidos ficam em uma lista compacta ao lado de “O que vai no relatório”. Os controles e as colunas se empilham em telas estreitas. O Histórico usa o mesmo cabeçalho e acrescenta os horários da sessão.
+Na tela de Relatórios, a faixa escura segue o padrão do Ao vivo, com o estado e seu horário, o título da sessão e os campos Participantes, Turma e Professor responsável. A geração de PDF fica à direita na faixa. Abaixo, o filtro por sessão ocupa a coluna esquerda e os pedidos da sessão selecionada ficam à direita. Em telas estreitas, a lista de sessões aparece antes dos pedidos. O Histórico usa o mesmo cabeçalho e acrescenta os horários da sessão.
 
-A Coordenação e a Trilha de auditoria reutilizam o calendário e o seletor de horário da criação de sessões. A contagem fica ao lado do título da lista na Coordenação. No Ao vivo, o som dos alertas pode ser habilitado e desabilitado, e o estado da conexão fica em uma seção expansível abaixo da linha do tempo.
+Os filtros de período da Coordenação e da Trilha de auditoria usam seletores de data e hora. A contagem fica ao lado do título da lista na Coordenação. No Ao vivo, o som dos alertas pode ser habilitado e desabilitado, e o estado da conexão fica em uma seção expansível abaixo da linha do tempo.
 
-Na Coordenação, a faixa escura reúne o filtro principal por professor e o total de sessões informado pela API. UUID, turma, estado e período de criação ficam em “Mais filtros”. Em desktop, a lista de sessões e a atividade recente aparecem lado a lado. Em telas estreitas, aparecem em uma coluna.
+Na Trilha de auditoria, cada linha exibe ID, nome e matrícula do usuário, ação e data. Ações de sessão e relatório exibem o título da sessão. O painel expansível mostra o código da ação e o tipo. A interface usa o nome, a matrícula e o título fornecidos pela API.
+
+Na Coordenação, o filtro por nome do professor fica entre o título **Sessões** e a lista. Turma, estado e período de criação ficam recolhidos em **Mais filtros** ao abrir a tela. O total informado pela API aparece junto ao título da lista. Em desktop, a lista de sessões e a atividade recente aparecem lado a lado. Em telas estreitas, aparecem em uma coluna.
 
 ## 9. Testes
 

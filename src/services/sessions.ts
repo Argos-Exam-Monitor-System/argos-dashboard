@@ -6,6 +6,13 @@ import type { Participation } from '@/services/participations'
 
 export const sessionsEndpoint = '/api/v1/sessions'
 
+export function deadlineFromLocalTime(time: string, now: number) {
+  const deadline = new Date(now)
+  const [hours, minutes] = time.split(':').map(Number)
+  deadline.setHours(hours, minutes, 0, 0)
+  return deadline
+}
+
 export async function getSessionDetails(id: string, signal: AbortSignal) {
   const endpoint = `${sessionsEndpoint}/${encodeURIComponent(id)}`
   const [{ data: assessment }, { data: participations }] = await Promise.all([
@@ -69,9 +76,19 @@ export async function listSessions(
   size: number,
   signal: AbortSignal,
 ): Promise<PageSession> {
+  const { teacher_name, ...apiFilters } = filters
+  const teacherName = teacher_name?.trim().toLocaleLowerCase('pt-BR')
+  const matchesTeacherName = ({ teacher }: AssessmentSession) =>
+    !teacherName || teacher.name.toLocaleLowerCase('pt-BR').includes(teacherName)
+
   if (!env.mockResources) {
+    if (teacherName) {
+      const sessions = await listAllSessions(teacher, institutional, apiFilters, signal)
+      return paginateSessions(sessions.filter(matchesTeacherName), page, size)
+    }
     const path = institutional ? '/api/v1/coordination/sessions' : sessionsEndpoint
-    return (await http.get<PageSession>(path, { params: { ...filters, page, size }, signal })).data
+    return (await http.get<PageSession>(path, { params: { ...apiFilters, page, size }, signal }))
+      .data
   }
   const items = (
     institutional ? [...ownSessions(teacher), ...ownSessions(demoTeacher)] : ownSessions(teacher)
@@ -79,8 +96,7 @@ export async function listSessions(
     .filter(
       (item) =>
         (!filters.teacher_id || item.teacher.id === filters.teacher_id) &&
-        (!filters.teacher_name ||
-          item.teacher.name.toLowerCase().includes(filters.teacher_name.toLowerCase())) &&
+        matchesTeacherName(item) &&
         (!filters.class_group ||
           item.class_group.trim().toLowerCase() === filters.class_group.trim().toLowerCase()) &&
         (!filters.from || Date.parse(item.created_at) >= Date.parse(filters.from)) &&
@@ -88,6 +104,26 @@ export async function listSessions(
         (!filters.status || item.status === filters.status),
     )
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id))
+  return paginateSessions(items, page, size)
+}
+
+export async function listAllSessions(
+  teacher: AssessmentSession['teacher'],
+  institutional: boolean,
+  filters: Omit<SessionFilters, 'teacher_name'>,
+  signal: AbortSignal,
+): Promise<AssessmentSession[]> {
+  const sessions = new Map<string, AssessmentSession>()
+  let totalPages = 1
+  for (let page = 0; page < totalPages; page += 1) {
+    const result = await listSessions(teacher, institutional, filters, page, 200, signal)
+    for (const item of result.items) sessions.set(item.id, item)
+    totalPages = result.total_pages
+  }
+  return [...sessions.values()]
+}
+
+function paginateSessions(items: AssessmentSession[], page: number, size: number): PageSession {
   return {
     items: items.slice(page * size, (page + 1) * size),
     page,

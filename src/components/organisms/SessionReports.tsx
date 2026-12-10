@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { ResourceError } from '@/components/molecules/ResourceError'
@@ -24,11 +25,11 @@ const date = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: '
 export function SessionReports({
   id,
   participations,
-  renderLayout,
+  requestTarget,
 }: {
   id: string
   participations: Participation[]
-  renderLayout?: (request: ReactNode, list: ReactNode) => ReactNode
+  requestTarget?: HTMLElement | null
 }) {
   const result = useReports(id)
   const [type, setType] = useState<Report['type']>('general')
@@ -157,7 +158,11 @@ export function SessionReports({
       )}
       {downloadFailure && <p role="alert">{downloadFailure}</p>}
       {Boolean(result.reports?.length) && (
-        <ul className="t30-list report-orders">
+        <ul
+          className="t30-list report-orders"
+          aria-label="Lista de pedidos de relatório"
+          tabIndex={requestTarget === undefined ? undefined : 0}
+        >
           {result.reports?.map((report) => (
             <li key={report.id}>
               <div>
@@ -228,18 +233,14 @@ export function SessionReports({
       </button>
     </div>
   )
-  return renderLayout ? (
-    renderLayout(
-      request,
-      <section className="report-orders-panel" aria-label="Pedidos de relatório">
-        {toolbar}
-        {list}
-      </section>,
-    )
-  ) : (
-    <section className="report-orders-panel t30-panel" aria-label="Pedidos de relatório">
+  const inlineRequest = requestTarget === undefined
+  return (
+    <section
+      className={inlineRequest ? 'report-orders-panel t30-panel' : 'report-orders-panel'}
+      aria-label="Pedidos de relatório"
+    >
       {toolbar}
-      {request}
+      {inlineRequest ? request : requestTarget && createPortal(request, requestTarget)}
       {list}
     </section>
   )

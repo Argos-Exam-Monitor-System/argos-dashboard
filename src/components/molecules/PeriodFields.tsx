@@ -1,5 +1,5 @@
 import { useId } from 'react'
-import { DateTimeField } from '@/components/molecules/DeadlineField'
+import { DateTimeField } from '@/components/molecules/DateTimeField'
 
 export function PeriodFields({ label, hint }: { label: string; hint?: string }) {
   const id = useId()

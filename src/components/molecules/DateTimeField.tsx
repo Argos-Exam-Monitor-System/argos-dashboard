@@ -18,23 +18,11 @@ function localValue(date: Date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
 }
 
-export function DeadlineField(props: Props) {
-  return (
-    <DateTimeField
-      {...props}
-      required
-      title="Escolher horário-limite"
-      triggerLabel="Abrir calendário do horário-limite"
-    />
-  )
-}
-
 export function DateTimeField({
   title,
   triggerLabel,
-  required,
   ...props
-}: Props & { title: string; triggerLabel: string; required?: boolean }) {
+}: Props & { title: string; triggerLabel: string }) {
   const input = useRef<HTMLInputElement>(null)
   const dialog = useRef<HTMLDialogElement>(null)
   const [selected, setSelected] = useState<Date>()
@@ -43,9 +31,7 @@ export function DateTimeField({
   const headingId = `${props.id}-calendar-heading`
 
   function open() {
-    const date = input.current?.value
-      ? new Date(input.current.value)
-      : new Date(Date.now() + (required ? 3_600_000 : 0))
+    const date = input.current?.value ? new Date(input.current.value) : new Date(Date.now())
     setSelected(date)
     setMonth(new Date(date.getFullYear(), date.getMonth(), 1))
     setTime(localValue(date).slice(11))
@@ -70,7 +56,7 @@ export function DateTimeField({
   return (
     <>
       <div className="date-field-control">
-        <input {...props} ref={input} required={required} type="datetime-local" />
+        <input {...props} ref={input} type="datetime-local" />
         <button
           type="button"
           className="calendar-trigger"

@@ -15,8 +15,11 @@ export function historySessionPath(id: string) {
   return `/sessoes/${encodeURIComponent(id)}/historico`
 }
 
-export function reportSessionPath(id: string) {
-  return `${reportsPath}?${new URLSearchParams({ sessao: id })}`
+export function reportSessionPath(id: string, teacherId?: string) {
+  const params = new URLSearchParams()
+  if (id) params.set('sessao', id)
+  if (teacherId) params.set('professor', teacherId)
+  return params.size ? `${reportsPath}?${params}` : reportsPath
 }
 
 export function waitingRoomPath(id: string) {
