@@ -24,6 +24,8 @@ const assessment: AssessmentSession = {
   teacher: { id: 'professor-interno', name: 'Professor' },
 }
 const endpoint = `${sessionsEndpoint}/${assessment.id}`
+const knownCode = { code: 'ABC123', generated_at: assessment.code_generated_at }
+const replacementCode = { code: 'NOV123', generated_at: '2026-12-03T13:20:00Z' }
 const originalAdapter = http.defaults.adapter
 const originalMode = env.mockResources
 const participation = {
@@ -54,6 +56,7 @@ function renderRoom({
   knownCode,
   pendingSwap = false,
   authorizationError,
+  codeError,
   status = assessment.status,
   subject,
 }: {
@@ -61,6 +64,7 @@ function renderRoom({
   knownCode?: AccessCode
   pendingSwap?: boolean
   authorizationError?: 403 | 404 | 409
+  codeError?: number
   status?: AssessmentSession['status']
   subject?: string
 }) {
@@ -87,7 +91,15 @@ function renderRoom({
         data = { ...assessment, status: 'finished', closure_type: 'teacher' }
         break
       case `${endpoint}/code`:
-        data = { code: 'NOV123', generated_at: '2026-12-03T13:20:00Z' }
+        if (codeError)
+          throw new AxiosError('Falha', undefined, config, undefined, {
+            config,
+            data: { detail: 'Não foi possível gerar um novo código.' },
+            status: codeError,
+            statusText: 'Error',
+            headers: {},
+          })
+        data = replacementCode
         break
       case '/api/v1/participations/participacao-1/approve':
         participantStatus = 'approved'
@@ -191,18 +203,62 @@ describe('Sala de espera', () => {
     const user = userEvent.setup()
     const adapter = renderRoom({ owner: true })
     await user.click(await screen.findByRole('button', { name: 'Gerar novo código' }))
-    expect(screen.getByText(/invalida o anterior/)).toBeVisible()
+    expect(screen.getByText(/O código anterior perde a validade/)).toBeVisible()
     expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
     await user.click(screen.getByRole('button', { name: 'Confirmar novo código' }))
     expect(await screen.findByText('NOV123')).toBeVisible()
   })
 
+  it('permite cancelar pelo teclado e separa as confirmações da sessão e do código', async () => {
+    const user = userEvent.setup()
+    const adapter = renderRoom({ owner: true, knownCode })
+    const changeCode = await screen.findByRole('button', { name: 'Trocar código' })
+    await user.click(screen.getByRole('button', { name: 'Cancelar sessão' }))
+    expect(changeCode).toBeDisabled()
+    await user.click(screen.getByRole('button', { name: 'Manter sessão' }))
+    changeCode.focus()
+    await user.keyboard('{Enter}')
+    expect(screen.getByRole('button', { name: 'Cancelar sessão' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /Iniciar sessão/ })).toBeDisabled()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Confirmar troca' })).toHaveFocus()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(changeCode).toHaveFocus()
+    expect(screen.queryByRole('button', { name: 'Confirmar troca' })).toBeNull()
+    expect(screen.getByText(knownCode.code)).toBeVisible()
+    expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+  })
+
+  it('mantém o código vigente e a confirmação quando o POST falha', async () => {
+    const user = userEvent.setup()
+    const subject = 'professor-teste'
+    const adapter = renderRoom({ owner: true, knownCode, codeError: 503, subject })
+    await user.click(await screen.findByRole('button', { name: 'Trocar código' }))
+    const confirm = screen.getByRole('button', { name: 'Confirmar troca' })
+    await user.click(confirm)
+    expect(await screen.findByText('Não foi possível gerar um novo código.')).toBeVisible()
+    expect(confirm).toBeEnabled()
+    expect(screen.getByText(knownCode.code)).toBeVisible()
+    expect(screen.queryByText(replacementCode.code)).toBeNull()
+    expect(entryCodeStore(subject).get(assessment.id)).toEqual(knownCode)
+    expect(adapter.mock.calls.filter(([config]) => config.url === `${endpoint}/code`)).toHaveLength(
+      1,
+    )
+  })
+
   it('CT-092 · mantém a sessão alheia em consulta', async () => {
-    renderRoom({ owner: false })
+    renderRoom({ owner: false, knownCode })
     expect(await screen.findByText('Aluno de teste')).toBeVisible()
+    expect(screen.getByText('Professor responsável').nextElementSibling).toHaveTextContent(
+      assessment.teacher.name,
+    )
     expect(screen.queryByRole('button', { name: /Iniciar sessão/ })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Cancelar sessão' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Gerar novo código' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Trocar código' })).toBeNull()
+    expect(screen.queryByText(knownCode.code)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Aprovar Aluno de teste' })).toBeNull()
   })
 
@@ -285,6 +341,8 @@ describe('Sala de espera', () => {
     expect(await screen.findByText('Sessão cancelada.')).toBeVisible()
     expect(screen.getByText(/Sala de espera · Finalizada/)).toBeVisible()
     expect(screen.queryByText('ABC123')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Trocar código' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Gerar novo código' })).toBeNull()
     expect(adapter.mock.calls.filter(([config]) => config.url === `${endpoint}/end`)).toHaveLength(
       1,
     )

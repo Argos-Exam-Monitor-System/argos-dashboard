@@ -454,6 +454,10 @@
   justify-content: center;
 }
 
+.waiting-code-controls {
+  margin-block-start: 12px;
+}
+
 .entry-code-value {
   display: block;
   font-size: clamp(2rem, 5vw, 3.75rem);

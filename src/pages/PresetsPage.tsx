@@ -237,14 +237,18 @@ export function PresetsPage() {
                               type="button"
                               className="t17-secondary t17-icon"
                               disabled={Boolean(editor) || Boolean(deleting?.pending)}
-                              aria-label={`Editar ${preset.name}`}
-                              title="Editar"
+                              aria-label={
+                                preset.owned
+                                  ? `Editar preset ${preset.name}`
+                                  : `Criar cópia do preset ${preset.name}`
+                              }
+                              title={preset.owned ? 'Editar preset' : 'Criar cópia'}
                               onClick={() => {
                                 setDeleting(undefined)
                                 setEditor({ original: preset })
                               }}
                             >
-                              <InterfaceIcon name="edit" />
+                              <InterfaceIcon name={preset.owned ? 'edit' : 'copy'} />
                             </button>
                             {preset.owned && (
                               <button
