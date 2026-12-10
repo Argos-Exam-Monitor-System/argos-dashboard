@@ -115,6 +115,47 @@ describe('Sessão do Keycloak', () => {
     expect(client.logout).toHaveBeenCalledBefore(client.clearToken)
   })
 
+  it('mantém a aba desconectada após o logout até a próxima autenticação', async () => {
+    mockKeycloak(true)
+    const session = createSession()
+    await session.initialize()
+    await session.logout()
+
+    window.history.replaceState(null, '', '/login')
+    const client = mockKeycloak(false)
+    const returned = createSession()
+    await returned.initialize()
+    expect(returned.getStatus()).toBe('signed-out')
+
+    window.history.replaceState(null, '', '/sessoes')
+    const reloaded = createSession()
+    await reloaded.initialize()
+    expect(reloaded.getStatus()).toBe('signed-out')
+    expect(client.login).not.toHaveBeenCalled()
+
+    await reloaded.login('/sessoes')
+    expect(client.login).toHaveBeenCalledOnce()
+    window.history.replaceState(null, '', '/sessoes#state=teste&code=teste')
+    mockKeycloak(true)
+    const authenticated = createSession()
+    await authenticated.initialize()
+    expect(authenticated.getStatus()).toBe('authenticated')
+    expect(sessionStorage.length).toBe(0)
+  })
+
+  it('mantém a opção de tentar sair quando o adaptador rejeita o logout', async () => {
+    const client = mockKeycloak(true)
+    client.logout.mockRejectedValueOnce(new Error())
+    const session = createSession()
+    await session.initialize()
+    await session.logout()
+
+    expect(session.getStatus()).toBe('sign-out-error')
+    expect(sessionStorage.length).toBe(0)
+    await session.logout()
+    expect(client.logout).toHaveBeenCalledTimes(2)
+  })
+
   it('renova ao expirar e limpa a sessão em caso de falha', async () => {
     const client = mockKeycloak(true)
     const session = createSession()

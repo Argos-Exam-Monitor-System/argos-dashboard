@@ -18,6 +18,25 @@ export function SessionFeedback({ status }: { status: Exclude<SessionStatus, 'au
     if (status === 'anonymous') void session.login(returnPath)
   }, [status, returnPath])
 
+  if (status === 'signed-out') {
+    return (
+      <main className="auth-status">
+        <div>
+          <p className="panel" role="status">
+            Você saiu do ARGOS.
+          </p>
+          <button
+            className="login-action"
+            type="button"
+            onClick={() => void session.login(returnPath)}
+          >
+            Entrar novamente
+          </button>
+        </div>
+      </main>
+    )
+  }
+
   if (
     status === 'expired' ||
     status === 'unavailable' ||
