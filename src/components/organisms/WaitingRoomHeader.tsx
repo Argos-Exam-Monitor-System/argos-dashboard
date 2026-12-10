@@ -21,7 +21,6 @@ export function WaitingRoomHeader({
 }) {
   return (
     <header className="page-heading waiting-header">
-      <title>Sala de espera | ARGOS Dashboard</title>
       <div className="container page-heading-inner waiting-heading-inner">
         <div className="waiting-overview">
           <p className="waiting-caption">

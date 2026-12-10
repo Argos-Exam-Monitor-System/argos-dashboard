@@ -11,7 +11,6 @@ export function PageHeading({
 }) {
   return (
     <header className="page-heading">
-      <title>{`${title} | ARGOS Dashboard`}</title>
       <div className={`container page-heading-inner${children ? ' page-heading-with-aside' : ''}`}>
         <div>
           <h1>{title}</h1>

@@ -17,7 +17,6 @@ export function AccessDeniedPage() {
       tabIndex={-1}
       aria-labelledby="access-denied-heading"
     >
-      <title>Acesso negado | ARGOS Dashboard</title>
       <div className="access-denied-content">
         <img className="access-denied-brand" src={argosLogo} alt="ARGOS" />
         <div className="access-denied-card">

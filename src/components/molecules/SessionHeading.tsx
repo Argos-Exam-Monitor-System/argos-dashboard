@@ -39,7 +39,6 @@ export function SessionHeading({
 
   return (
     <header className="page-heading">
-      <title>{pageTitle} | ARGOS Dashboard</title>
       <div className="container session-heading-inner">
         <div className="session-heading-context">
           {assessment && (

@@ -409,7 +409,6 @@ function LiveContent({
   return (
     <>
       <header className="page-heading live-header">
-        <title>Sessão ao vivo | ARGOS Dashboard</title>
         <div className="container">
           <div className="live-header-row">
             <div>

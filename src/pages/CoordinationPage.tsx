@@ -80,7 +80,6 @@ export function CoordinationPage() {
 
   return (
     <>
-      <title>Histórico institucional | ARGOS Dashboard</title>
       <header className="page-heading coord-heading">
         <div className="container coord-heading-title">
           <p>Supervisão e auditoria</p>

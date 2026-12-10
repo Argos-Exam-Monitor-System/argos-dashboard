@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { LiveActivity } from '@/components/organisms/LiveActivity'
 import { makeMockServer } from '@/features/live/mock'
 import type { LiveEvent } from '@/features/live/model'
@@ -120,4 +121,111 @@ describe('Detalhes do evento de monitoramento', () => {
     expect(details.getByText(type, { selector: 'code' })).toBeVisible()
     expect(details.queryByText('Motivo de integridade')).toBeNull()
   })
+})
+
+it('amplia o mesmo print e mantém o modal aberto quando chega um evento mais recente', async () => {
+  const imageUrl = 'blob:print-do-evento'
+  const createObjectURL = vi.fn(() => imageUrl)
+  const revokeObjectURL = vi.fn()
+  vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL, revokeObjectURL }))
+  try {
+    const source = makeMockServer().source(['professor'], true)
+    const snapshot = await source.load(new AbortController().signal)
+    const evidence = { id: 'print', sha256: 'a'.repeat(64), status: 'received_late' as const }
+    const event = { ...snapshot.events[0], id: 'evento-com-print', evidence }
+    const fetchEvidence = vi
+      .spyOn(source, 'evidence')
+      .mockResolvedValue(new Blob(['jpeg'], { type: 'image/jpeg' }))
+    const view = (events: LiveEvent[]) => (
+      <LiveActivity
+        snapshot={{ ...snapshot, events }}
+        source={source}
+        exits={new Map()}
+        now={Date.now()}
+        canReview={false}
+        busy={false}
+        review={vi.fn()}
+      />
+    )
+    const { rerender, unmount } = render(view([event]))
+    const user = userEvent.setup()
+    const preview = await screen.findByRole('button', { name: 'Ampliar print' })
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { hidden: true })
+    dialog.showModal = () => {
+      dialog.open = true
+    }
+    dialog.close = () => {
+      dialog.open = false
+    }
+
+    await user.click(preview)
+    const modal = within(screen.getByRole('dialog', { name: 'Print do evento' }))
+    const close = modal.getByRole('button', { name: 'Fechar print' })
+    expect(close).toHaveFocus()
+    expect(close.textContent).toBe('')
+    expect(modal.getAllByRole('button')).toEqual([close])
+    expect(preview.querySelector('img')).toHaveAttribute('src', imageUrl)
+    expect(modal.getByRole('img')).toHaveAttribute('src', imageUrl)
+
+    rerender(
+      view([
+        event,
+        { ...event, id: 'mais-recente', received_at: '2099-12-10T12:00:00Z', evidence: undefined },
+      ]),
+    )
+    expect(screen.getByRole('dialog', { name: 'Print do evento' })).toBe(dialog)
+    await user.click(close)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    await user.click(preview)
+    expect(modal.getByRole('img')).toHaveAttribute('src', imageUrl)
+    expect(fetchEvidence).toHaveBeenCalledExactlyOnceWith(evidence.id, expect.any(AbortSignal))
+    expect(createObjectURL).toHaveBeenCalledOnce()
+    unmount()
+    expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith(imageUrl)
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})
+
+it.each(['pending', 'not_received', 'inconsistent'] as const)(
+  'mantém a ampliação indisponível para evidência %s',
+  async (status) => {
+    const details = await renderEvent({ evidence: { id: 'print', sha256: 'a'.repeat(64), status } })
+    expect(details.queryByRole('button', { name: 'Ampliar print' })).toBeNull()
+    expect(details.queryByRole('dialog', { hidden: true })).toBeNull()
+  },
+)
+
+it('mantém a lista de eventos acessível por teclado sem cortar os itens antigos', async () => {
+  const source = makeMockServer().source(['professor'], true)
+  const snapshot = await source.load(new AbortController().signal)
+  const events = Array.from({ length: 30 }, (_, index) => ({
+    ...snapshot.events[0],
+    id: `evento-${index}`,
+    sequence: index,
+    evidence: undefined,
+    data: { description: `Ocorrência ${index}` },
+  }))
+  render(
+    <LiveActivity
+      snapshot={{ ...snapshot, events }}
+      source={source}
+      exits={new Map()}
+      now={Date.now()}
+      canReview={false}
+      busy={false}
+      review={vi.fn()}
+    />,
+  )
+
+  const timeline = screen.getByRole('list', { name: 'Eventos da linha do tempo' })
+  expect(timeline).toHaveAttribute('tabindex', '0')
+  expect(within(timeline).getAllByRole('listitem')).toHaveLength(30)
+  const oldest = within(timeline).getAllByRole('button').at(-1)!
+  oldest.focus()
+  await userEvent.keyboard('{Enter}')
+  expect(oldest).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('region', { name: 'Detalhes do evento' })).toHaveTextContent(
+    'Ocorrência 0',
+  )
 })
