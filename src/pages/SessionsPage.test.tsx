@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
 import { MemoryRouter } from 'react-router-dom'
@@ -214,14 +214,18 @@ describe('Sessões no contrato T05', () => {
 
   it('CT-075 · seleciona o ID da cópia e conserva o preenchimento da sessão', async () => {
     const original = presetFixtures[0]
-    const copy = { ...original, id: 'preset-copiado', name: 'Cópia de teste' }
-    let stored = [original]
+    const copy = {
+      ...original,
+      id: 'preset-copiado',
+      name: 'Cópia de teste',
+      owned: true,
+      author_type: 'teacher',
+    }
     const adapter = serve((config) => {
-      if (config.url === presets) return presetPage(stored)
+      if (config.url === presets) return presetPage([original])
       if (config.url === '/api/v1/catalog') return []
       if (config.method === 'put') {
         expect(config.url).toBe(`${presets}/${original.id}`)
-        stored = [original, copy]
         return copy
       }
       if (config.method === 'post') return { code: 'ABC123' }
@@ -229,20 +233,56 @@ describe('Sessões no contrato T05', () => {
     })
     renderSessions()
     const user = await fill()
-    await user.click(screen.getByRole('button', { name: 'Editar preset selecionado' }))
+    await user.click(screen.getByRole('button', { name: 'Criar cópia do preset selecionado' }))
     expect(screen.getByText(/cria uma cópia deste preset do sistema/)).toBeVisible()
     const name = screen.getByRole('textbox', { name: 'Nome do preset' })
     await user.clear(name)
     await user.type(name, copy.name)
-    await user.click(screen.getByRole('button', { name: 'Salvar preset' }))
+    await user.click(screen.getByRole('button', { name: 'Criar cópia' }))
     expect(await screen.findByText(`Cópia selecionada: ${copy.name}.`)).toBeVisible()
+    await waitFor(() => expect(screen.queryByText('Carregando presets…')).toBeNull())
     expect(screen.getByLabelText('Preset')).toHaveValue(copy.id)
+    expect(screen.getByRole('button', { name: 'Editar preset selecionado' })).toBeEnabled()
     expect(screen.getByLabelText('Horário-limite')).toHaveValue(deadline)
     expect(screen.getByLabelText('Título da avaliação')).toHaveValue('Avaliação prática')
     await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
     await screen.findByText('ABC123')
     const post = adapter.mock.calls.find(([config]) => config.method === 'post')?.[0]
     expect(JSON.parse(post?.data).preset_id).toBe(copy.id)
+  })
+
+  it('oferece a edição ao selecionar um preset próprio e mantém sua seleção depois de salvar', async () => {
+    const own: Preset = {
+      ...presetFixtures[0],
+      id: 'preset-proprio',
+      name: 'Meu preset',
+      owned: true,
+      author_type: 'teacher',
+    }
+    const saved = { ...own, name: 'Meu preset atualizado' }
+    let stored = own
+    const adapter = serve((config) => {
+      if (config.url === presets) return presetPage([stored])
+      if (config.method === 'put') {
+        stored = saved
+        return stored
+      }
+      return config.url === '/api/v1/catalog' ? [] : empty
+    })
+    const user = userEvent.setup()
+    renderSessions()
+    await screen.findByRole('option', { name: own.name })
+    await user.selectOptions(screen.getByLabelText('Preset'), own.id)
+    await user.click(screen.getByRole('button', { name: 'Editar preset selecionado' }))
+    expect(screen.getByRole('heading', { name: `Editar preset ${own.name}` })).toBeVisible()
+    const name = screen.getByRole('textbox', { name: 'Nome do preset' })
+    fireEvent.change(name, { target: { value: saved.name } })
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
+    expect(await screen.findByRole('option', { name: saved.name })).toBeVisible()
+    expect(screen.getByLabelText('Preset')).toHaveValue(own.id)
+    expect(adapter.mock.calls.find(([config]) => config.method === 'put')?.[0].url).toBe(
+      `${presets}/${own.id}`,
+    )
   })
 
   it('navega entre páginas usando os metadados retornados pela API', async () => {

@@ -152,6 +152,7 @@ export function ReportsPage() {
                           {date.format(new Date(item.created_at))}
                         </time>
                       </small>
+                      {coordinator && item.teacher.name && <small>{item.teacher.name}</small>}
                     </Link>
                   </li>
                 ))}

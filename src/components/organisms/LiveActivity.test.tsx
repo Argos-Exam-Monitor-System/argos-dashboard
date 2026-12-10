@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import { LiveActivity } from '@/components/organisms/LiveActivity'
 import { makeMockServer } from '@/features/live/mock'
 import type { LiveEvent } from '@/features/live/model'
@@ -56,6 +56,57 @@ describe('Detalhes do evento de monitoramento', () => {
     const details = await renderEvent({ data: { reason } })
     expect(details.getByText(/Motivo não reconhecido/)).toBeVisible()
     expect(details.getByText(reason, { selector: 'code' })).toBeVisible()
+  })
+
+  it('mostra a URL acessada e o item da blacklist na linha do tempo e no detalhe', async () => {
+    const url = 'https://chatgpt.com/c/abc-UI'
+    const details = await renderEvent({
+      type: 'browser_url_changed',
+      origin: 'client',
+      blacklist_item: 'ChatGPT',
+      data: { browser: 'chrome', url, pid: 7 },
+    })
+    const timeline = within(screen.getByRole('region', { name: 'Linha do tempo' }))
+    expect(timeline.getByText(new RegExp(`ChatGPT · ${url}`))).toBeVisible()
+    expect(details.getByText('Item da blacklist').nextElementSibling).toHaveTextContent('ChatGPT')
+    expect(details.getByText('Endereço').nextElementSibling).toHaveTextContent(url)
+    expect(details.queryByRole('link')).toBeNull()
+  })
+
+  it('mostra o endereço de um acesso informativo sem item da blacklist', async () => {
+    const url = 'https://exemplo.invalid/pagina?aba=1'
+    const details = await renderEvent({
+      type: 'browser_url_changed',
+      origin: 'client',
+      classification: 'record',
+      blacklist_item: undefined,
+      data: { url },
+    })
+    const timeline = within(screen.getByRole('region', { name: 'Linha do tempo' }))
+    expect(timeline.getByText(new RegExp(url.replace(/[?.]/g, '\\$&')))).toBeVisible()
+    expect(details.getByText('Informativo')).toBeVisible()
+    expect(details.getByText(url)).toBeVisible()
+    expect(details.queryByText('Item da blacklist')).toBeNull()
+  })
+
+  it('mostra ajuste do relógio, extensão, caminho e campos desconhecidos', async () => {
+    const details = await renderEvent({
+      type: 'process_started',
+      origin: 'client',
+      data: { name: 'demo.exe', path: 'C:\\Demo\\demo.exe', extension_id: 'abc', extra: 1 },
+    })
+    expect(details.getByText('Caminho').nextElementSibling).toHaveTextContent('C:\\Demo\\demo.exe')
+    expect(details.getByText('ID da extensão').nextElementSibling).toHaveTextContent('abc')
+    expect(details.getByText('extra', { selector: 'code' })).toBeVisible()
+    cleanup()
+    const clock = await renderEvent({
+      type: 'clock_changed',
+      origin: 'client',
+      data: { kind: 'clock', shift_seconds: 300 },
+    })
+    expect(clock.getByText('Ajuste do relógio').nextElementSibling).toHaveTextContent(
+      'adiantado 5 min',
+    )
   })
 
   it('mostra o código de um tipo desconhecido somente nos detalhes', async () => {

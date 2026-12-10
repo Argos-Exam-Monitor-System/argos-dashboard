@@ -27,6 +27,10 @@ export function PresetForm({ original, onCancel, onSave }: Props) {
   const nameErrorId = useId()
   const claims = useSessionClaims()
   const copying = Boolean(original && !original.owned)
+  const title = original
+    ? `${copying ? 'Criar cópia de' : 'Editar preset'} ${original.name}`
+    : 'Novo preset'
+  const submitLabel = copying ? 'Criar cópia' : original ? 'Salvar alterações' : 'Criar preset'
   const [nameError, setNameError] = useState('')
   const catalog = useResource(loadCatalog)
   const [selected, setSelected] = useState(
@@ -107,11 +111,11 @@ export function PresetForm({ original, onCancel, onSave }: Props) {
 
   return (
     <section className="session-card preset-editor" aria-labelledby={headingId}>
-      <h2 id={headingId}>{original ? `Editar ${original.name}` : 'Novo preset'}</h2>
+      <h2 id={headingId}>{title}</h2>
       {original && copying && (
         <p className="t17-notice">
           {original.author_type === 'system'
-            ? 'Ao salvar, você cria uma cópia deste preset do sistema.'
+            ? 'Ao salvar, você cria uma cópia deste preset do sistema e o original fica preservado.'
             : `Este preset é de ${original.author?.name ?? 'outro professor'}. Ao salvar, você cria uma cópia em seu nome e o original fica preservado.`}{' '}
           Dê à cópia um nome diferente do original.
         </p>
@@ -247,7 +251,7 @@ export function PresetForm({ original, onCancel, onSave }: Props) {
               className="login-action"
               disabled={pending || catalog.status !== 'ready'}
             >
-              {pending ? 'Salvando…' : 'Salvar preset'}
+              {pending ? 'Salvando…' : submitLabel}
             </button>
             <button type="button" className="t17-secondary" onClick={onCancel}>
               Cancelar

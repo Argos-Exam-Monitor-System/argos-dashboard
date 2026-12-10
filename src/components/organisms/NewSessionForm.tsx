@@ -33,7 +33,11 @@ export function NewSessionForm({
   const [editor, setEditor] = useState<{ original?: Preset }>()
   const [savedPreset, setSavedPreset] = useState<Preset>()
   const [presetMessage, setPresetMessage] = useState('')
-  const options = presets.status === 'ready' ? presets.data.items : savedPreset ? [savedPreset] : []
+  const listedPresets = presets.status === 'ready' ? presets.data.items : []
+  const options =
+    savedPreset && !listedPresets.some(({ id }) => id === savedPreset.id)
+      ? [...listedPresets, savedPreset]
+      : listedPresets
   const selectedPreset = options.find((option) => option.id === selectedId)
   const [errors, setErrors] = useState<Errors>({})
   const [failure, setFailure] = useState('')
@@ -159,7 +163,9 @@ export function NewSessionForm({
                   disabled={!selectedPreset}
                   onClick={() => setEditor({ original: selectedPreset })}
                 >
-                  Editar preset selecionado
+                  {selectedPreset && !selectedPreset.owned
+                    ? 'Criar cópia do preset selecionado'
+                    : 'Editar preset selecionado'}
                 </button>
               </div>
             )}

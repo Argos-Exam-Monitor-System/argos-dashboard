@@ -1,9 +1,10 @@
 import { isAxiosError } from 'axios'
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useId, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import type { EntryCodeStore } from '@/features/auth/entryCodes'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
+import { EntryCodeConfirmation } from '@/components/molecules/EntryCodeConfirmation'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
@@ -124,6 +125,7 @@ export function WaitingRoomPage() {
             class_group: 'INF-3A',
             status: 'created',
             deadline: exampleDeadline,
+            teacher: { id: 'professor-demo', name: 'Professor de demonstração' },
           }}
           code="DEMO24"
         />
@@ -182,8 +184,9 @@ function WaitingRoom({ id }: { id: string }) {
   const details = useResource(loadSession)
   const participations = useResource(loadParticipations)
   const [confirmedSession, setConfirmedSession] = useState<AssessmentSession>()
-  const [confirmCode, setConfirmCode] = useState(false)
-  const [confirmCancellation, setConfirmCancellation] = useState(false)
+  const [confirmation, setConfirmation] = useState<'code' | 'end'>()
+  const codeConfirmationId = useId()
+  const codeTrigger = useRef<HTMLButtonElement>(null)
   const [busy, setBusy] = useState(false)
   const acting = useRef(false)
   const [notice, setNotice] = useState('')
@@ -205,8 +208,7 @@ function WaitingRoom({ id }: { id: string }) {
 
   function refresh() {
     setConfirmedSession(undefined)
-    setConfirmCode(false)
-    setConfirmCancellation(false)
+    setConfirmation(undefined)
     setFailure('')
     details.reload()
     participations.reload()
@@ -238,7 +240,7 @@ function WaitingRoom({ id }: { id: string }) {
         setConfirmedSession(data)
         sessionCodes?.delete(id)
         setCode(undefined)
-        setConfirmCancellation(false)
+        setConfirmation(undefined)
         setNotice('Sessão cancelada.')
         participations.reload()
       } else if (action.name === 'code') {
@@ -246,7 +248,7 @@ function WaitingRoom({ id }: { id: string }) {
         sessionCodes?.set(id, data)
         setCode(data)
         setConfirmedSession({ ...current, code_generated_at: data.generated_at })
-        setConfirmCode(false)
+        setConfirmation(undefined)
         setNotice('Novo código de ingresso gerado.')
       } else if ('participation' in action) {
         const participantPath = `/api/v1/participations/${action.participation}`
@@ -289,40 +291,33 @@ function WaitingRoom({ id }: { id: string }) {
           session={current}
           code={visibleCode}
           codeControls={
-            canConduct &&
-            !visibleCode &&
-            (confirmCode ? (
-              <div>
-                <p>Gerar outro código invalida o anterior.</p>
-                <div className="t17-actions">
-                  <button
-                    type="button"
-                    className="login-action"
-                    disabled={busy}
-                    onClick={() => void act({ name: 'code' })}
-                  >
-                    Confirmar novo código
-                  </button>
-                  <button
-                    type="button"
-                    className="t17-secondary"
-                    disabled={busy}
-                    onClick={() => setConfirmCode(false)}
-                  >
-                    Cancelar
-                  </button>
+            canConduct && (
+              <div className="waiting-code-controls">
+                <button
+                  ref={codeTrigger}
+                  type="button"
+                  className="t17-secondary"
+                  aria-expanded={confirmation === 'code'}
+                  aria-controls={codeConfirmationId}
+                  disabled={busy || confirmation === 'end'}
+                  onClick={() => setConfirmation(confirmation === 'code' ? undefined : 'code')}
+                >
+                  {visibleCode ? 'Trocar código' : 'Gerar novo código'}
+                </button>
+                <div id={codeConfirmationId} hidden={confirmation !== 'code'}>
+                  <EntryCodeConfirmation
+                    confirmLabel={visibleCode ? undefined : 'Confirmar novo código'}
+                    busy={busy}
+                    onConfirm={() => void act({ name: 'code' })}
+                    onCancel={() => {
+                      setConfirmation(undefined)
+                      setFailure('')
+                      codeTrigger.current?.focus()
+                    }}
+                  />
                 </div>
               </div>
-            ) : (
-              <button
-                type="button"
-                className="t17-secondary"
-                disabled={busy}
-                onClick={() => setConfirmCode(true)}
-              >
-                Gerar novo código
-              </button>
-            ))
+            )
           }
         >
           {current.status === 'in_progress' && (
@@ -338,7 +333,7 @@ function WaitingRoom({ id }: { id: string }) {
                 <button
                   type="button"
                   className="login-action waiting-primary"
-                  disabled={busy || confirmCancellation}
+                  disabled={busy || Boolean(confirmation)}
                   onClick={() => void act({ name: 'start' })}
                 >
                   {`Iniciar sessão com ${approvedCount} ${approvedCount === 1 ? 'aluno' : 'alunos'}`}
@@ -346,13 +341,13 @@ function WaitingRoom({ id }: { id: string }) {
                 <button
                   type="button"
                   className="t17-secondary waiting-secondary"
-                  disabled={busy || confirmCancellation}
-                  onClick={() => setConfirmCancellation(true)}
+                  disabled={busy || Boolean(confirmation)}
+                  onClick={() => setConfirmation('end')}
                 >
                   Cancelar sessão
                 </button>
               </div>
-              {confirmCancellation ? (
+              {confirmation === 'end' ? (
                 <div className="waiting-confirmation">
                   <p>Cancelar encerra a sessão e invalida o código de ingresso.</p>
                   <div className="t17-actions">
@@ -360,7 +355,7 @@ function WaitingRoom({ id }: { id: string }) {
                       type="button"
                       className="t17-secondary waiting-secondary"
                       disabled={busy}
-                      onClick={() => setConfirmCancellation(false)}
+                      onClick={() => setConfirmation(undefined)}
                     >
                       Manter sessão
                     </button>

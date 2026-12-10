@@ -25,6 +25,10 @@
   gap: 24px;
 }
 
+.live-header-row > :first-child {
+  min-width: 0;
+}
+
 .live-header-actions .t17-secondary {
   background: var(--papiro);
   color: var(--tinta);
