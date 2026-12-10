@@ -161,6 +161,14 @@
   width: fit-content;
 }
 
+.t17-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  padding: 0;
+}
+
 .t17-danger {
   border-color: var(--acento);
   background: var(--pergaminho);
@@ -224,6 +232,57 @@
 
 .preset-items-preview {
   margin-top: 6px;
+}
+
+.preset-filter {
+  display: grid;
+  gap: 12px;
+  margin: 4px 0 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--pergaminho);
+}
+
+.preset-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 12px 16px;
+  align-items: start;
+}
+
+.preset-pager {
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--pergaminho);
+}
+
+.preset-pager span {
+  order: -1;
+  margin-inline-end: 8px;
+  color: var(--tinta-suave);
+  font-size: 14px;
+}
+
+.preset-pager button {
+  width: 40px;
+  height: 40px;
+}
+
+.preset-count {
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.preset-delete-confirmation {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.preset-delete-confirmation p {
+  margin: 0;
+  font-size: 14px;
 }
 
 .preset-editor .preset-items {

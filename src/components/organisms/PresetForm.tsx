@@ -3,7 +3,16 @@ import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { CatalogRecognition } from '@/components/molecules/CatalogRecognition'
 import { ResourceError } from '@/components/molecules/ResourceError'
-import { loadCatalog, savePreset, type FreeItem, type Preset } from '@/services/presets'
+import { useSessionClaims } from '@/features/auth/session'
+import {
+  copyNameFor,
+  loadCatalog,
+  presetNameLength,
+  sameName,
+  savePreset,
+  type FreeItem,
+  type Preset,
+} from '@/services/presets'
 import { useResource } from '@/services/useResource'
 
 type Props = {
@@ -14,6 +23,11 @@ type Props = {
 
 export function PresetForm({ original, onCancel, onSave }: Props) {
   const headingId = useId()
+  const nameId = useId()
+  const nameErrorId = useId()
+  const claims = useSessionClaims()
+  const copying = Boolean(original && !original.owned)
+  const [nameError, setNameError] = useState('')
   const catalog = useResource(loadCatalog)
   const [selected, setSelected] = useState(
     () => new Set(original?.items.flatMap((item) => item.catalog_item?.id ?? [])),
@@ -38,6 +52,13 @@ export function PresetForm({ original, onCancel, onSave }: Props) {
     if (submitting.current || catalog.status !== 'ready') return
     const name = String(new FormData(event.currentTarget).get('preset_name') ?? '').trim()
     const free = freeItems.map(({ item }) => ({ ...item, value: item.value.trim() }))
+    if (copying && original && sameName(name, original.name)) {
+      setNameError(copyNameMessage)
+      setFailure('')
+      nameInput.current?.focus()
+      return
+    }
+    setNameError('')
     if (!name || free.some(({ value }) => !value)) {
       setFailure('Preencha o nome do preset e o valor dos itens livres adicionados.')
       return
@@ -58,12 +79,23 @@ export function PresetForm({ original, onCancel, onSave }: Props) {
       )
       onSave(result.preset, result.copied)
     } catch (error) {
-      const problem = isAxiosError<{ detail?: string; errors?: { message: string }[] }>(error)
+      const problem = isAxiosError<{
+        detail?: string
+        errors?: { field?: string; message: string }[]
+      }>(error)
         ? error.response?.data
         : undefined
-      const fieldMessages = Array.isArray(problem?.errors)
-        ? problem.errors.map(({ message }) => message).join(' ')
-        : ''
+      const errors = Array.isArray(problem?.errors) ? problem.errors : []
+      const nameProblem = errors.find(({ field }) => field === 'name')
+      if (nameProblem) {
+        setNameError(capitalize(nameProblem.message))
+        nameInput.current?.focus()
+      }
+      const fieldMessages = errors
+        .filter(({ field }) => field !== 'name')
+        .map(({ message }) => message)
+        .join(' ')
+      if (nameProblem && !fieldMessages) return
       setFailure(
         fieldMessages || problem?.detail || 'Não foi possível salvar o preset. Tente novamente.',
       )
@@ -76,25 +108,38 @@ export function PresetForm({ original, onCancel, onSave }: Props) {
   return (
     <section className="session-card preset-editor" aria-labelledby={headingId}>
       <h2 id={headingId}>{original ? `Editar ${original.name}` : 'Novo preset'}</h2>
-      {original && (
+      {original && copying && (
         <p className="t17-notice">
           {original.author_type === 'system'
             ? 'Ao salvar, você cria uma cópia deste preset do sistema.'
-            : 'Se o preset for de outro professor, salvar cria uma cópia em seu nome e preserva o original.'}
+            : `Este preset é de ${original.author?.name ?? 'outro professor'}. Ao salvar, você cria uma cópia em seu nome e o original fica preservado.`}{' '}
+          Dê à cópia um nome diferente do original.
         </p>
       )}
       <form onSubmit={submit}>
         <fieldset disabled={pending}>
-          <label className="session-field">
-            Nome do preset
+          <div className="session-field">
+            <label htmlFor={nameId}>Nome do preset</label>
             <input
+              id={nameId}
               ref={nameInput}
               name="preset_name"
               required
-              maxLength={150}
-              defaultValue={original?.name}
+              maxLength={presetNameLength}
+              defaultValue={
+                original && copying
+                  ? copyNameFor(claims?.name || claims?.preferred_username, original.name)
+                  : original?.name
+              }
+              aria-invalid={nameError ? true : undefined}
+              aria-describedby={nameError ? nameErrorId : undefined}
             />
-          </label>
+            {nameError && (
+              <span id={nameErrorId} role="alert">
+                {nameError}
+              </span>
+            )}
+          </div>
           <fieldset className="preset-items">
             <legend>Itens do catálogo</legend>
             {catalog.status === 'loading' && (
@@ -212,4 +257,11 @@ export function PresetForm({ original, onCancel, onSave }: Props) {
       </form>
     </section>
   )
+}
+
+const copyNameMessage = 'Altere o nome para criar a sua cópia.'
+
+function capitalize(message: string) {
+  const text = message.endsWith('.') ? message : `${message}.`
+  return text.charAt(0).toLocaleUpperCase('pt-BR') + text.slice(1)
 }
