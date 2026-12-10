@@ -95,8 +95,9 @@ do frontend e do repositório.
    `professor-a`. O navegador deve voltar para `/sessoes`.
 3. Abra `/relatorios?sessao=exemplo#pedidos` em uma nova aba. A sessão SSO deve
    permitir o acesso e preservar o endereço completo.
-4. Clique em **Sair**. O Keycloak retorna a `/login`, que abre um novo login
-   do Keycloak.
+4. Clique em **Sair**. O Keycloak retorna a `/login` e o dashboard confirma a
+   saída. A aba permanece desconectada até você clicar em **Entrar novamente**,
+   inclusive se houver uma sessão ativa no SUAP.
 
 ## Scripts
 

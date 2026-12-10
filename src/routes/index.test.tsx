@@ -335,6 +335,19 @@ describe('T30 em modo API com transporte simulado', () => {
     }
   })
 
+  it.each(['/login', '/sessoes'])(
+    'aguarda uma ação para entrar novamente ao abrir %s após sair',
+    async (path) => {
+      vi.mocked(useSessionStatus).mockReturnValue('signed-out')
+      renderRoute(path)
+      expect(screen.getByRole('status')).toHaveTextContent('Você saiu do ARGOS.')
+      expect(screen.queryByRole('navigation')).toBeNull()
+      expect(session.login).not.toHaveBeenCalled()
+      await userEvent.click(screen.getByRole('button', { name: 'Entrar novamente' }))
+      expect(session.login).toHaveBeenCalledExactlyOnceWith(path)
+    },
+  )
+
   afterEach(() => {
     http.defaults.adapter = adapter
     env.mockResources = previous
