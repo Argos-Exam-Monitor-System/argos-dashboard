@@ -37,6 +37,14 @@ const other: Preset = {
   owned: false,
   items: [],
 }
+const system: Preset = {
+  ...own,
+  id: 'p-system',
+  name: 'Prova sem IA',
+  author_type: 'system',
+  author: undefined,
+  owned: false,
+}
 
 function page(items: Preset[], number = 0, totalPages = 1): PresetPage {
   return { items, page: number, size: 10, total_items: items.length, total_pages: totalPages }
@@ -195,23 +203,62 @@ describe('Página de presets (SPEC-030)', () => {
     const user = userEvent.setup()
     renderPresets()
 
-    await user.click(await screen.findByRole('button', { name: `Editar ${other.name}` }))
+    const copy = await screen.findByRole('button', { name: `Criar cópia do preset ${other.name}` })
+    expect(copy).toHaveAttribute('title', 'Criar cópia')
+    await user.click(copy)
+    expect(screen.getByRole('heading', { name: `Criar cópia de ${other.name}` })).toBeVisible()
     expect(screen.getByText(/Este preset é de Professor Colega/)).toBeVisible()
     const name = screen.getByRole('textbox', { name: 'Nome do preset' })
     expect(name).toHaveValue('Professora Teste - Prova de redes')
 
     await user.clear(name)
     await user.type(name, '  prova DE redes ')
-    await user.click(screen.getByRole('button', { name: 'Salvar preset' }))
+    await user.click(screen.getByRole('button', { name: 'Criar cópia' }))
     expect(name).toHaveAccessibleDescription('Altere o nome para criar a sua cópia.')
     expect(name).toHaveAttribute('aria-invalid', 'true')
     expect(puts).toBe(0)
 
     await user.clear(name)
     await user.type(name, 'Redes da Professora Teste')
-    await user.click(screen.getByRole('button', { name: 'Salvar preset' }))
+    await user.click(screen.getByRole('button', { name: 'Criar cópia' }))
     expect(await screen.findByText('Cópia criada: Redes da Professora Teste.')).toBeVisible()
+    expect(await screen.findByText(other.name)).toBeVisible()
     expect(puts).toBe(1)
+  })
+
+  it('copia um preset do sistema só depois de personalizar e enviar o formulário', async () => {
+    const adapter = serve((config) =>
+      config.method === 'put'
+        ? { ...own, id: 'p-copy', origin_preset_id: system.id, name: JSON.parse(config.data).name }
+        : page([system, own]),
+    )
+    const user = userEvent.setup()
+    renderPresets()
+
+    const copy = await screen.findByRole('button', { name: `Criar cópia do preset ${system.name}` })
+    const edit = screen.getByRole('button', { name: `Editar preset ${own.name}` })
+    expect(copy.querySelector('path')?.getAttribute('d')).not.toBe(
+      edit.querySelector('path')?.getAttribute('d'),
+    )
+    expect(screen.queryByRole('button', { name: `Excluir ${system.name}` })).toBeNull()
+    await user.click(copy)
+    expect(screen.getByRole('heading', { name: `Criar cópia de ${system.name}` })).toBeVisible()
+    expect(screen.getByText(/o original fica preservado/)).toBeVisible()
+    expect(screen.getByRole('textbox', { name: 'Nome do preset' })).toHaveValue(
+      'Professora Teste - Prova sem IA',
+    )
+    const posts = () => adapter.mock.calls.filter(([config]) => config.method !== 'get')
+    expect(posts()).toHaveLength(0)
+    await user.click(await screen.findByRole('checkbox', { name: /ChatGPT/, checked: true }))
+    await user.click(screen.getByRole('button', { name: 'Criar cópia' }))
+    expect(await screen.findByText('Cópia criada: Professora Teste - Prova sem IA.')).toBeVisible()
+    expect(posts()).toHaveLength(1)
+    expect(posts()[0][0]).toMatchObject({ method: 'put', url: `${presets}/${system.id}` })
+    expect(JSON.parse(posts()[0][0].data).items).toEqual([])
+    await user.click(await screen.findByText(`Ver itens de ${system.name}`))
+    expect(
+      within(screen.getByText(`Ver itens de ${system.name}`).parentElement!).getByText('ChatGPT'),
+    ).toBeVisible()
   })
 
   it('mostra no campo o 422 da API para o nome da cópia', async () => {
@@ -224,8 +271,10 @@ describe('Página de presets (SPEC-030)', () => {
     })
     const user = userEvent.setup()
     renderPresets()
-    await user.click(await screen.findByRole('button', { name: `Editar ${other.name}` }))
-    await user.click(screen.getByRole('button', { name: 'Salvar preset' }))
+    await user.click(
+      await screen.findByRole('button', { name: `Criar cópia do preset ${other.name}` }),
+    )
+    await user.click(screen.getByRole('button', { name: 'Criar cópia' }))
     const name = screen.getByRole('textbox', { name: 'Nome do preset' })
     await waitFor(() =>
       expect(name).toHaveAccessibleDescription('Altere o nome para criar a sua cópia.'),
@@ -239,10 +288,13 @@ describe('Página de presets (SPEC-030)', () => {
     })
     const user = userEvent.setup()
     renderPresets()
-    await user.click(await screen.findByRole('button', { name: `Editar ${own.name}` }))
+    const edit = await screen.findByRole('button', { name: `Editar preset ${own.name}` })
+    expect(edit).toHaveAttribute('title', 'Editar preset')
+    await user.click(edit)
+    expect(screen.getByRole('heading', { name: `Editar preset ${own.name}` })).toBeVisible()
     expect(screen.queryByText(/cria uma cópia/)).toBeNull()
     expect(screen.getByRole('textbox', { name: 'Nome do preset' })).toHaveValue('Meu preset')
-    await user.click(screen.getByRole('button', { name: 'Salvar preset' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
     expect(await screen.findByText('Preset salvo: Meu preset.')).toBeVisible()
   })
 })
