@@ -349,6 +349,7 @@ describe('T30 em modo API com transporte simulado', () => {
       if (url === '/api/v1/audit')
         data = {
           ...page,
+          total_items: 2,
           items: [
             {
               id: 'audit-1',
@@ -359,8 +360,21 @@ describe('T30 em modo API com transporte simulado', () => {
               user_registration: '90000001',
               session_id: finishedId,
               session_title: historicalSession.title,
-              occurred_at: historicalSession.created_at,
+              occurred_at: historicalSession.ended_at,
               details: { type: 'general' },
+            },
+            {
+              id: 'audit-created',
+              action: 'session.created',
+              entity: 'session',
+              entity_id: finishedId,
+              user_id: teacherId,
+              user_name: historicalSession.teacher.name,
+              user_registration: '90000001',
+              session_id: finishedId,
+              session_title: historicalSession.title,
+              occurred_at: historicalSession.created_at,
+              details: {},
             },
           ],
         }
@@ -964,6 +978,7 @@ describe('T30 em modo API com transporte simulado', () => {
     const user = userEvent.setup()
     const { router } = renderRoute('/coordenacao', ['coordenador'])
     expect(await screen.findByText('Relatório solicitado')).toBeVisible()
+    expect(screen.getByText('Sessão criada')).toBeVisible()
     expect(calls.some(({ url, params }) => url === '/api/v1/audit' && params.size === 4)).toBe(true)
     expect(screen.queryByLabelText('Título da sessão')).toBeNull()
     await user.click(screen.getByRole('link', { name: 'Ver trilha de auditoria completa' }))
@@ -972,17 +987,23 @@ describe('T30 em modo API com transporte simulado', () => {
     const records = within(
       await within(screen.getByRole('region', { name: 'Registros' })).findByRole('list'),
     )
-    expect(await records.findByText(historicalSession.teacher.name)).toBeVisible()
-    expect(records.getByText('Matrícula 90000001')).toBeVisible()
-    expect(records.getByText(historicalSession.title)).toBeVisible()
-    expect(records.getByText('Código da ação')).not.toBeVisible()
-    await user.click(records.getByText('Relatório solicitado'))
-    expect(records.getByText('report.requested')).toBeVisible()
-    expect(records.getByText('Relatório geral')).toBeVisible()
+    const [requested, created] = records.getAllByRole('listitem')
+    expect(within(requested).getByText('Código da ação')).not.toBeVisible()
+    await user.click(within(requested).getByText('Relatório solicitado'))
+    expect(within(requested).getByText('report.requested')).toBeVisible()
+    expect(within(requested).getByText('Relatório geral')).toBeVisible()
+    expect(within(created).getByText(historicalSession.teacher.name)).toBeVisible()
+    expect(within(created).getByText('Matrícula 90000001')).toBeVisible()
+    expect(within(created).getByText(historicalSession.title)).toBeVisible()
+    expect(created.querySelector('time')).toHaveAttribute('datetime', historicalSession.created_at)
+    expect(within(created).getByText('Código da ação')).not.toBeVisible()
+    await user.click(within(created).getByText('Sessão criada'))
+    expect(within(created).getByText('session.created')).toBeVisible()
+    expect(within(created).getByText('Sessão', { exact: true })).toBeVisible()
     expect(calls.filter(({ url }) => url === '/api/v1/coordination/sessions')).toHaveLength(1)
     await user.type(screen.getByLabelText('Título da sessão'), historicalSession.title)
     await user.type(screen.getByLabelText('Nome do usuário'), 'Professora')
-    await user.selectOptions(screen.getByLabelText('Ação'), 'report.requested')
+    await user.selectOptions(screen.getByLabelText('Ação'), 'Sessão criada')
     await user.click(screen.getByRole('button', { name: 'Filtrar auditoria' }))
     await waitFor(() =>
       expect(
@@ -991,7 +1012,7 @@ describe('T30 em modo API com transporte simulado', () => {
             url === '/api/v1/audit' &&
             params.session_title === historicalSession.title &&
             params.user_name === 'Professora' &&
-            params.action === 'report.requested' &&
+            params.action === 'session.created' &&
             params.page === 0,
         ),
       ).toBe(true),
