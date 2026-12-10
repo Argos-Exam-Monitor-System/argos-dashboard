@@ -2,109 +2,65 @@
   padding-block: 32px;
 }
 
-.coord-filter {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: end;
-  gap: 12px 24px;
-}
-
 .coord-heading-title p {
   margin: 0 0 8px;
   color: var(--pergaminho);
   font-size: 14px;
 }
 
+.coord-filter {
+  display: grid;
+  gap: 8px;
+  margin-block: 10px 14px;
+}
+
 .coord-filter-primary,
 .coord-filter-actions {
   display: flex;
-  align-items: end;
   flex-wrap: wrap;
-  gap: 12px;
+  align-items: end;
+  gap: 8px;
 }
 
-.coord-filter-primary label {
-  display: grid;
-  gap: 5px;
-  color: var(--pergaminho);
+.coord-filter-primary .session-field {
+  flex: 1 1 12rem;
+  max-inline-size: 18rem;
+  gap: 4px;
+}
+
+.coord-filter-primary .session-field input,
+.coord-filter-actions button,
+.coord-filter-actions .login-action:not(:disabled):hover {
+  min-height: 36px;
+  padding: 5px 10px;
   font-size: 14px;
 }
 
-.coord-filter-primary input {
-  width: 15rem;
-  max-width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
-  border: 1px solid var(--tinta-suave);
-  border-radius: 8px;
-  background: var(--tinta);
-  color: var(--papiro);
-  color-scheme: dark;
-  font:
-    500 1rem Outfit,
-    system-ui,
-    sans-serif;
-}
-
-.coord-filter-primary input:focus-visible {
-  outline: 2px solid var(--papiro);
-  outline-offset: 2px;
-}
-
-.coord-filter-primary .login-action {
-  min-height: 48px;
-  padding-inline: 16px;
-  color: var(--tinta);
-  background: var(--papiro);
-}
-
-.coord-filter-primary .login-action:not(:disabled):hover {
-  background: var(--pergaminho);
-}
-
-.coord-filter-extra,
-.coord-filter-error {
-  grid-column: 1 / -1;
-}
-
-.coord-filter-extra summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: fit-content;
-  margin-inline-start: auto;
-  padding: 7px 12px;
-  border: 1px solid var(--tinta-suave);
-  border-radius: 8px;
-  color: var(--papiro);
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.coord-filter-extra summary::-webkit-details-marker {
-  display: none;
-}
-
-.coord-filter-extra[open] summary > svg {
-  rotate: 180deg;
-}
-
-.coord-filter-extra .t30-filter-card {
-  margin-block-start: 12px;
-}
-
-.coord-filter-error {
+.coord-filter > p {
   margin: 0;
-  color: var(--papiro);
 }
 
 .coord-filter :focus-visible {
-  outline: 2px solid var(--ouro);
+  outline: 2px solid var(--tinta-suave);
   outline-offset: 3px;
 }
 
-.coord-filter .t30-filter-card :focus-visible {
-  outline-color: var(--tinta-suave);
+.coord-filter-advanced summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+.coord-filter-advanced-fields {
+  gap: 16px;
+  margin-block-start: 8px;
+}
+
+@media (min-width: 681px) {
+  .coord-filter .t30-filter-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .coord-session-count {
@@ -205,8 +161,7 @@
   inset-block-start: 32px;
 }
 
-.coord-audit-entry,
-.audit-record header {
+.coord-audit-entry {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -261,7 +216,7 @@
 
 .t30-audit-list {
   display: grid;
-  gap: 12px;
+  gap: 8px;
 }
 
 .t30-audit-list > li {
@@ -270,66 +225,106 @@
   border: 0;
 }
 
-.audit-record {
-  display: grid;
-  gap: 12px;
-  padding: clamp(14px, 2vw, 20px);
+.audit-record-compact {
   border: 1px solid var(--pergaminho);
   border-radius: 8px;
   background: var(--creme);
 }
 
-.audit-record h3 {
-  margin: 0;
-  font-size: 17px;
+.audit-record-compact summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.15fr) auto auto;
+  align-items: center;
+  gap: 6px 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  line-height: 1.2;
+}
+
+.audit-record-compact summary::-webkit-details-marker {
+  display: none;
+}
+
+.audit-record-compact summary:hover {
+  background: var(--papiro);
+}
+
+.audit-record-compact summary:focus-visible {
+  outline: 2px solid var(--tinta-suave);
+  outline-offset: 2px;
+}
+
+.audit-record-action strong {
   font-weight: 500;
 }
 
-.audit-record dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
-  gap: 10px 20px;
-  margin: 0;
+.audit-record-compact small {
+  display: block;
+  margin-block-start: 2px;
 }
 
-.audit-record dd {
+.audit-record-compact small,
+.audit-record-compact time,
+.audit-record-compact-details dt {
+  color: var(--tinta-suave);
+  font-size: 13px;
+}
+
+.audit-record-id {
+  color: var(--tinta-suave);
+  font-size: 12px;
+}
+
+.audit-record-compact[open] summary > svg {
+  rotate: 180deg;
+}
+
+.audit-record-compact-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+  padding: 10px 14px;
+  border-block-start: 1px solid var(--pergaminho);
+}
+
+.audit-record-compact-details dd {
   margin: 2px 0 0;
 }
 
-.audit-record dt,
-.audit-record small,
-.audit-record time {
-  color: var(--tinta-suave);
-  font-size: 14px;
-}
-
-.audit-record small {
-  display: block;
-}
-
-.audit-record details {
-  border-block-start: 1px solid var(--pergaminho);
-  padding-block-start: 10px;
-}
-
-.audit-record summary {
-  width: fit-content;
-  cursor: pointer;
-  font-weight: 500;
-}
-
-.audit-record details dl {
-  margin-block-start: 10px;
-}
-
 @media (max-width: 850px) {
-  .coord-content,
-  .coord-filter {
+  .coord-content {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .coord-filter-extra summary {
-    margin-inline-start: 0;
+  .audit-record-compact summary {
+    grid-template-columns: minmax(0, 1fr) max-content 18px;
+    gap: 4px 10px;
+    padding: 9px 12px;
+  }
+
+  .audit-record-action {
+    grid-column: 1 / 3;
+  }
+
+  .audit-record-user {
+    grid-area: 2 / 1;
+    font-size: 14px;
+  }
+
+  .audit-record-compact time {
+    grid-area: 2 / 2 / auto / -1;
+    text-align: end;
+    white-space: nowrap;
+  }
+
+  .audit-record-id {
+    grid-area: 3 / 1 / auto / -1;
+  }
+
+  .audit-record-compact summary > svg {
+    grid-area: 1 / 3;
   }
 }
 
@@ -338,8 +333,8 @@
     padding-block: 24px;
   }
 
-  .coord-filter-primary label,
-  .coord-filter-primary input {
-    width: 100%;
+  .coord-filter-primary .session-field {
+    flex-basis: 8rem;
+    max-inline-size: none;
   }
 }

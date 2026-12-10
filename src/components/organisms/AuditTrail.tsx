@@ -2,6 +2,7 @@ import { useCallback, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
+import { AuditRecord } from '@/components/molecules/AuditRecord'
 import { PeriodFields } from '@/components/molecules/PeriodFields'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { ResourcePager } from '@/components/molecules/ResourcePager'
@@ -55,8 +56,9 @@ export function AuditPreview({
         (audit.data.items.length ? (
           <ol className="coord-audit-timeline">
             {audit.data.items.map((entry) => {
-              const actor = entry.user_id && people.get(entry.user_id)
-              const sessionTitle = entry.session_id && sessions.get(entry.session_id)
+              const actor = entry.user_name ?? (entry.user_id && people.get(entry.user_id))
+              const sessionTitle =
+                entry.session_title ?? (entry.session_id && sessions.get(entry.session_id))
               return (
                 <li key={entry.id}>
                   <div className="coord-audit-entry">
@@ -83,7 +85,7 @@ export function AuditPreview({
   )
 }
 
-export function AuditTrail({ people }: { people: ReadonlyMap<string, string> }) {
+export function AuditTrail() {
   const [query, setQuery] = useState<{ page: number; filters: AuditFilters }>({
     page: 0,
     filters: {},
@@ -177,57 +179,11 @@ export function AuditTrail({ people }: { people: ReadonlyMap<string, string> }) 
           <ul className="t30-list t30-audit-list">
             {audit.data.items.map((entry) => (
               <li key={entry.id}>
-                <article className="audit-record">
-                  <header>
-                    <h3>{actions.get(entry.action) ?? entry.action}</h3>
-                    <time dateTime={entry.occurred_at}>
-                      {date.format(new Date(entry.occurred_at))}
-                    </time>
-                  </header>
-                  <dl className="audit-record-fields">
-                    <div>
-                      <dt>Usuário</dt>
-                      <dd>
-                        {entry.user_id
-                          ? (people.get(entry.user_id) ?? entry.user_id)
-                          : 'Não informado'}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>Entidade</dt>
-                      <dd>
-                        {entry.entity}
-                        {entry.entity_id && <small>{entry.entity_id}</small>}
-                      </dd>
-                    </div>
-                    {entry.session_id && (
-                      <div>
-                        <dt>Sessão</dt>
-                        <dd>{entry.session_id}</dd>
-                      </div>
-                    )}
-                  </dl>
-                  {(actions.has(entry.action) ||
-                    (entry.details && Object.keys(entry.details).length > 0)) && (
-                    <details>
-                      <summary>Detalhes da ação</summary>
-                      <dl>
-                        {actions.has(entry.action) && (
-                          <div>
-                            <dt>Código da ação</dt>
-                            <dd>{entry.action}</dd>
-                          </div>
-                        )}
-                        {Object.entries(entry.details ?? {}).map(([key, value]) => (
-                          <div key={key}>
-                            <dt>{key}</dt>
-                            <dd>{typeof value === 'string' ? value : JSON.stringify(value)}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    </details>
-                  )}
-                </article>
+                <AuditRecord
+                  entry={entry}
+                  action={actions.get(entry.action) ?? entry.action}
+                  date={date.format(new Date(entry.occurred_at))}
+                />
               </li>
             ))}
           </ul>

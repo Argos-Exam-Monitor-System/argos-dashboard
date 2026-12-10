@@ -1,6 +1,5 @@
 import { useCallback, useState, type FormEvent } from 'react'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
-import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { PeriodFields } from '@/components/molecules/PeriodFields'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { ResourcePager } from '@/components/molecules/ResourcePager'
@@ -53,8 +52,7 @@ export function CoordinationPage() {
     [id, name, query],
   )
   const results = useResource(load)
-  const activeFilters = [
-    query.filters.teacher_name,
+  const activeAdvancedFilters = [
     query.filters.class_group,
     query.filters.status,
     query.filters.from || query.filters.to,
@@ -84,7 +82,20 @@ export function CoordinationPage() {
     <>
       <title>Histórico institucional | ARGOS Dashboard</title>
       <header className="page-heading coord-heading">
-        <div className="container">
+        <div className="container coord-heading-title">
+          <p>Supervisão e auditoria</p>
+          <h1>Histórico institucional</h1>
+        </div>
+      </header>
+      <div className="container coord-content">
+        <section className="coord-sessions" aria-labelledby="coordination-sessions">
+          <h2 id="coordination-sessions">
+            Sessões{results.status === 'ready' && ':'}
+            <span className="coord-session-count" role="status">
+              {results.status === 'ready' &&
+                ` ${results.data.total_items} ${results.data.total_items === 1 ? 'encontrada' : 'encontradas'}`}
+            </span>
+          </h2>
           <form
             className="coord-filter"
             onSubmit={filter}
@@ -94,23 +105,23 @@ export function CoordinationPage() {
               setValidation('')
             }}
           >
-            <div className="coord-heading-title">
-              <p>Supervisão e auditoria</p>
-              <h1>Histórico institucional</h1>
-            </div>
             <div className="coord-filter-primary">
-              <label>
-                Nome do professor
-                <input type="search" name="teacher_name" maxLength={150} />
-              </label>
-              <button className="login-action">Filtrar sessões</button>
+              <div className="session-field">
+                <label htmlFor="coord-teacher-name">Nome do professor</label>
+                <input id="coord-teacher-name" name="teacher_name" type="search" maxLength={150} />
+              </div>
+              <div className="coord-filter-actions">
+                <button className="login-action">Aplicar filtros</button>
+                <button type="reset" className="t17-secondary">
+                  Limpar filtros
+                </button>
+              </div>
             </div>
-            <details className="coord-filter-extra">
+            <details className="coord-filter-advanced">
               <summary>
-                Mais filtros{activeFilters > 0 && ` (${activeFilters})`}
-                <InterfaceIcon name="down" />
+                Mais filtros{activeAdvancedFilters > 0 && ` (${activeAdvancedFilters})`}
               </summary>
-              <div className="t30-filter-card">
+              <div className="t30-filter-card coord-filter-advanced-fields">
                 <div className="t30-filter-grid">
                   <div className="session-field">
                     <label htmlFor="coord-class-group">Turma</label>
@@ -137,31 +148,10 @@ export function CoordinationPage() {
                   label="Período de criação"
                   hint="A data e a hora de fim ficam fora do intervalo."
                 />
-                <div className="t30-filter-actions">
-                  <button type="reset" className="t17-secondary">
-                    Limpar filtros
-                  </button>
-                  <button className="login-action">Aplicar filtros</button>
-                </div>
               </div>
             </details>
-            {validation && (
-              <p className="coord-filter-error" role="alert">
-                {validation}
-              </p>
-            )}
+            {validation && <p role="alert">{validation}</p>}
           </form>
-        </div>
-      </header>
-      <div className="container coord-content">
-        <section className="coord-sessions" aria-labelledby="coordination-sessions">
-          <h2 id="coordination-sessions">
-            Sessões{results.status === 'ready' && ':'}
-            <span className="coord-session-count" role="status">
-              {results.status === 'ready' &&
-                ` ${results.data.total_items} ${results.data.total_items === 1 ? 'encontrada' : 'encontradas'}`}
-            </span>
-          </h2>
           {results.status === 'loading' && (
             <EstadoConsulta estado="carregando" mensagem="Carregando sessões…" />
           )}

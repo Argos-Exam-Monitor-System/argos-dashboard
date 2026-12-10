@@ -4,9 +4,9 @@ import type { EntryCodeStore } from '@/features/auth/entryCodes'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { BackToSessions } from '@/components/molecules/BackToSessions'
-import { DeadlineField } from '@/components/molecules/DeadlineField'
 import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
+import { SessionField } from '@/components/molecules/SessionField'
 import { SessionLink } from '@/components/molecules/SessionLink'
 import { LiveActivity } from '@/components/organisms/LiveActivity'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
@@ -30,7 +30,12 @@ import {
 import { watchLive, type ConnectionState } from '@/features/live/watch'
 import { waitingRoomPath } from '@/routes/dashboard'
 import { authorizeConnection, pendingSwitch, switchErrors } from '@/services/participations'
-import { findMockSession, type AccessCode, type AssessmentSession } from '@/services/sessions'
+import {
+  deadlineFromLocalTime,
+  findMockSession,
+  type AccessCode,
+  type AssessmentSession,
+} from '@/services/sessions'
 import { useDashboardIdentity, useSessionAccess } from '@/services/useSessionAccess'
 import './LiveSessionPage.css'
 import './SessionHeading.css'
@@ -52,9 +57,9 @@ const successes = {
 const roleNone: string[] = []
 type LiveAction = Action | { kind: 'authorize'; participationId: string; connectionId: string }
 
-function localDeadline(deadline: string) {
+function localDeadlineTime(deadline: string) {
   const date = new Date(deadline)
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(11, 16)
 }
 
 export function LiveSessionPage() {
@@ -336,11 +341,14 @@ function LiveContent({
 
   function submitDeadline(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const next = new Date(String(new FormData(event.currentTarget).get('deadline')))
+    const now = Date.now()
+    const time = String(new FormData(event.currentTarget).get('deadline') ?? '')
+    const next = deadlineFromLocalTime(time, now)
+    const deadline = next.getTime()
     const start = Date.parse(assessment?.started_at ?? '')
-    if (!Number.isFinite(next.getTime()) || next.getTime() <= Date.now()) {
+    if (!Number.isFinite(deadline) || deadline <= now) {
       setFailure('Informe um horário-limite futuro.')
-    } else if (Number.isFinite(start) && next.getTime() > start + maxSessionDuration) {
+    } else if (Number.isFinite(start) && deadline > start + maxSessionDuration) {
       setFailure('O horário-limite deve ser de até 4 horas após o início.')
     } else {
       void act({ kind: 'deadline', deadline: next.toISOString() })
@@ -545,12 +553,16 @@ function LiveContent({
           <section className="live-confirm" aria-label="Confirmar ação">
             {confirmation === 'deadline' ? (
               <form onSubmit={submitDeadline}>
-                <label htmlFor="live-deadline">Novo horário-limite</label>
-                <DeadlineField
-                  id="live-deadline"
-                  name="deadline"
-                  defaultValue={localDeadline(assessment.deadline)}
-                />
+                <SessionField name="deadline" label="Novo horário-limite">
+                  {(props) => (
+                    <input
+                      {...props}
+                      required
+                      type="time"
+                      defaultValue={localDeadlineTime(assessment.deadline)}
+                    />
+                  )}
+                </SessionField>
                 <button type="submit" className="login-action" disabled={controlsDisabled}>
                   Salvar horário
                 </button>

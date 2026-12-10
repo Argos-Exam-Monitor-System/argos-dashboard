@@ -7,7 +7,10 @@ export interface AuditEntry {
   entity: string
   entity_id?: string
   session_id?: string
+  session_title?: string
   user_id?: string
+  user_name?: string
+  user_registration?: string
   occurred_at: string
   details?: Record<string, unknown>
 }

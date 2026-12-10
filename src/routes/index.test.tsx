@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type AxiosRequestConfig } from 'axios'
 import { createMemoryRouter, RouterProvider } from 'react-router-dom'
@@ -7,7 +7,13 @@ import { session, useSessionClaims, useSessionStatus } from '@/features/auth/ses
 import { env } from '@/config/env'
 import { http } from '@/services/http/cliente'
 import type { Connection } from '@/services/participations'
+import type { Report } from '@/services/reports'
 import type { AssessmentSession } from '@/services/sessions'
+
+vi.mock('@/config/env', async (importOriginal) => {
+  const { env } = await importOriginal<typeof import('@/config/env')>()
+  return { env: { ...env, mockResources: true } }
+})
 
 vi.mock('@/features/auth/session', async (importOriginal) => {
   const original = await importOriginal<typeof import('@/features/auth/session')>()
@@ -74,7 +80,7 @@ describe('Navegação do dashboard', () => {
       expect(screen.getByRole('link', { current: 'page', name: 'Sessões' })).toBeVisible()
       await user.type(screen.getByLabelText('Título da avaliação'), 'Sessão própria de teste')
       await user.type(screen.getByLabelText('Turma'), 'INF-3')
-      await user.type(screen.getByLabelText('Horário-limite'), '2026-12-18T14:00')
+      await user.type(screen.getByLabelText('Horário-limite'), '14:00')
       await user.selectOptions(
         screen.getByLabelText('Preset'),
         screen.getByRole('option', { name: 'Programação sem IA' }),
@@ -142,6 +148,24 @@ describe('Navegação do dashboard', () => {
   ])('protege Coordenação por URL para $roles', async ({ roles, title }) => {
     renderRoute('/coordenacao', roles)
     expect(await screen.findByRole('heading', { name: title })).toBeVisible()
+  })
+
+  it('apresenta o resumo compacto dos registros de auditoria na demonstração', async () => {
+    const user = userEvent.setup()
+    renderRoute('/coordenacao/auditoria', ['coordenador'])
+    const records = within(screen.getByRole('region', { name: 'Registros' }))
+    const entry = await records.findByRole('listitem')
+    const report = within(entry)
+    expect(report.getByText('Relatório solicitado')).toBeVisible()
+    expect(report.getByText('Prova 2 · Redes I')).toBeVisible()
+    expect(report.getByText('Docente de demonstração')).toBeVisible()
+    expect(report.getByText('demo-audit')).toBeVisible()
+    expect(entry.querySelector('time')).toHaveAttribute('datetime', '2026-12-01T13:00:00Z')
+    expect(report.getByText('Código da ação')).not.toBeVisible()
+    expect(report.getByText('Tipo')).not.toBeVisible()
+    await user.click(report.getByText('Relatório solicitado'))
+    expect(report.getByText('report.requested')).toBeVisible()
+    expect(report.getByText('Relatório geral')).toBeVisible()
   })
 
   it('nega acesso a conta sem papel autorizado em Sessões', async () => {
@@ -246,6 +270,12 @@ const historicalSession = {
   deadline: '2026-12-01T12:00:00Z',
   ended_at: '2026-12-01T12:00:00Z',
 }
+const recentSession = {
+  ...historicalSession,
+  id: teacherId,
+  title: 'Sessão mais recente',
+  teacher: { id: principalId, name: 'Outro professor' },
+}
 
 describe('T30 em modo API com transporte simulado', () => {
   let previous: boolean
@@ -255,6 +285,9 @@ describe('T30 em modo API com transporte simulado', () => {
   let ownSession: boolean
   let computerSwitch: 'none' | 'pending' | 'authorized'
   let sessionStatus: AssessmentSession['status']
+  let sessionStartedAt: AssessmentSession['started_at']
+  let sessionDeadline: AssessmentSession['deadline']
+  let reportsBySession: Record<string, Report[]>
 
   beforeEach(() => {
     previous = env.mockResources
@@ -263,6 +296,9 @@ describe('T30 em modo API com transporte simulado', () => {
     ownSession = false
     computerSwitch = 'none'
     sessionStatus = 'finished'
+    sessionStartedAt = undefined
+    sessionDeadline = historicalSession.deadline
+    reportsBySession = {}
     calls = []
     vi.mocked(useSessionStatus).mockReturnValue('authenticated')
     http.defaults.adapter = async (config) => {
@@ -272,6 +308,8 @@ describe('T30 em modo API com transporte simulado', () => {
       const assessment = {
         ...historicalSession,
         status: sessionStatus,
+        started_at: sessionStartedAt,
+        deadline: sessionDeadline,
         ended_at: sessionStatus === 'finished' ? historicalSession.ended_at : undefined,
       }
       const page = { items: [assessment], total_items: 1, page: 0, size: 20, total_pages: 1 }
@@ -298,9 +336,7 @@ describe('T30 em modo API com transporte simulado', () => {
       if (url === '/api/v1/coordination/sessions' && config.params?.size === 200) {
         const secondPage = config.params.page === 1
         data = {
-          items: secondPage
-            ? [historicalSession]
-            : [{ ...historicalSession, id: teacherId, title: 'Sessão mais recente' }],
+          items: secondPage ? [historicalSession] : [recentSession],
           page: config.params.page,
           size: 200,
           total_items: 201,
@@ -315,11 +351,22 @@ describe('T30 em modo API com transporte simulado', () => {
               id: 'audit-1',
               action: 'report.requested',
               entity: 'report',
+              user_id: teacherId,
+              user_name: historicalSession.teacher.name,
+              user_registration: '90000001',
+              session_id: finishedId,
+              session_title: historicalSession.title,
               occurred_at: historicalSession.created_at,
+              details: { type: 'general' },
             },
           ],
         }
       if (url.endsWith(finishedId)) data = assessment
+      if (url === `/api/v1/sessions/${recentSession.id}`) data = recentSession
+      if (url.endsWith('/deadline') && config.method === 'patch') {
+        sessionDeadline = JSON.parse(config.data).deadline
+        data = { ...assessment, deadline: sessionDeadline }
+      }
       if (url.endsWith('/end') && config.method === 'post') {
         sessionStatus = 'finished'
         data = { ...assessment, status: sessionStatus, ended_at: historicalSession.ended_at }
@@ -359,6 +406,10 @@ describe('T30 em modo API com transporte simulado', () => {
             ],
           },
         ]
+      if (url.endsWith('/reports') && config.method === 'get') {
+        const id = url.split('/').at(-2) ?? ''
+        data = reportsBySession[id] ?? []
+      }
       if (url.endsWith('/reports') && config.method === 'post') {
         const request = JSON.parse(config.data)
         data = {
@@ -395,16 +446,121 @@ describe('T30 em modo API com transporte simulado', () => {
     http.defaults.adapter = adapter
     env.mockResources = previous
     vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 
-  it('reúne as sessões de todas as páginas no seletor de relatórios', async () => {
-    renderRoute('/relatorios', ['coordenador'])
-    const picker = await screen.findByRole('combobox', { name: 'Sessão' })
-    const lastSession = await within(picker).findByRole('option', { name: historicalSession.title })
-    expect(within(picker).getByRole('option', { name: 'Sessão mais recente' })).toBeInTheDocument()
+  it('reúne todas as sessões na lista lateral e filtra os pedidos ao trocar a seleção', async () => {
+    const report = {
+      status: 'ready',
+      requested_at: '2026-12-01T12:30:00Z',
+      requested_by: teacherId,
+    } as const
+    reportsBySession[historicalSession.id] = [
+      {
+        ...report,
+        id: 'report-1',
+        session_id: historicalSession.id,
+        type: 'individual',
+        participation_id: 'participation-1',
+      },
+    ]
+    reportsBySession[recentSession.id] = [
+      { ...report, id: 'report-2', session_id: recentSession.id, type: 'general' },
+    ]
+    const { router } = renderRoute('/relatorios', ['coordenador'])
+    const user = userEvent.setup()
+    const picker = screen.getByRole('navigation', { name: 'Sessões' })
+    const lastSession = await within(picker).findByRole('link', {
+      name: /Sessão finalizada de teste/,
+    })
+    const firstSession = within(picker).getByRole('link', { name: /Sessão mais recente/ })
     expect(screen.queryByRole('navigation', { name: 'Paginação do seletor de sessões' })).toBeNull()
-    await userEvent.selectOptions(picker, lastSession)
+    expect(screen.queryByRole('heading', { name: 'O que vai no relatório' })).toBeNull()
+    lastSession.focus()
+    await user.keyboard('{Enter}')
     expect(await screen.findByRole('heading', { name: historicalSession.title })).toBeVisible()
+    expect(lastSession).toHaveFocus()
+    expect(lastSession).toHaveAttribute('aria-current', 'true')
+    expect(router.state.location.search).toBe(`?sessao=${historicalSession.id}`)
+    let orders = within(screen.getByRole('region', { name: 'Pedidos de relatório' }))
+    expect(await orders.findByText('PDF individual', { selector: 'strong' })).toBeVisible()
+    expect(orders.queryByText('PDF geral', { selector: 'strong' })).toBeNull()
+
+    await user.click(firstSession)
+    expect(await screen.findByRole('heading', { name: recentSession.title })).toBeVisible()
+    expect(firstSession).toHaveAttribute('aria-current', 'true')
+    expect(lastSession).not.toHaveAttribute('aria-current')
+    orders = within(screen.getByRole('region', { name: 'Pedidos de relatório' }))
+    expect(await orders.findByText('PDF geral', { selector: 'strong' })).toBeVisible()
+    expect(orders.queryByText('PDF individual', { selector: 'strong' })).toBeNull()
+
+    await user.click(within(picker).getByRole('link', { name: 'Limpar seleção' }))
+    expect(router.state.location.search).toBe('')
+    expect(screen.getByText('Selecione uma sessão para consultar os pedidos.')).toBeVisible()
+  })
+
+  it('permite ao coordenador filtrar os professores de todas as páginas de sessões', async () => {
+    const { router } = renderRoute(`/relatorios?sessao=${historicalSession.id}`, ['coordenador'])
+    const user = userEvent.setup()
+    const picker = screen.getByRole('navigation', { name: 'Sessões' })
+    const teacher = await within(picker).findByRole('combobox', { name: 'Professor' })
+    expect(
+      within(teacher)
+        .getAllByRole('option')
+        .map(({ textContent }) => textContent),
+    ).toEqual(['Todos os professores', recentSession.teacher.name, historicalSession.teacher.name])
+
+    await user.selectOptions(teacher, historicalSession.teacher.id)
+    expect(screen.getByRole('heading', { name: historicalSession.title })).toBeVisible()
+    expect(
+      within(picker).getByRole('link', { name: /Sessão finalizada de teste/ }),
+    ).toHaveAttribute('aria-current', 'true')
+    expect(within(picker).queryByRole('link', { name: /Sessão mais recente/ })).toBeNull()
+
+    await user.selectOptions(teacher, recentSession.teacher.id)
+    expect(new URLSearchParams(router.state.location.search).has('sessao')).toBe(false)
+    expect(screen.getByText('Selecione uma sessão para consultar os pedidos.')).toBeVisible()
+    await user.click(within(picker).getByRole('link', { name: /Sessão mais recente/ }))
+    expect(await screen.findByRole('heading', { name: recentSession.title })).toBeVisible()
+    expect(new URLSearchParams(router.state.location.search).get('professor')).toBe(
+      recentSession.teacher.id,
+    )
+
+    await user.selectOptions(teacher, '')
+    expect(within(picker).getByRole('link', { name: /Sessão finalizada de teste/ })).toBeVisible()
+    expect(screen.getByRole('heading', { name: recentSession.title })).toBeVisible()
+  })
+
+  it('mostra somente as sessões próprias ao professor sem aplicar o filtro de coordenação', async () => {
+    ownSession = true
+    renderRoute(`/relatorios?professor=${recentSession.teacher.id}`, ['professor'], principalId)
+    const picker = screen.getByRole('navigation', { name: 'Sessões' })
+    expect(
+      await within(picker).findByRole('link', { name: /Sessão finalizada de teste/ }),
+    ).toBeVisible()
+    expect(within(picker).queryByRole('combobox', { name: 'Professor' })).toBeNull()
+    expect(calls.some(({ url }) => url === '/api/v1/coordination/sessions')).toBe(false)
+  })
+
+  it('busca pelo título da sessão e combina a busca com o filtro por professor', async () => {
+    renderRoute('/relatorios', ['coordenador'])
+    const picker = screen.getByRole('navigation', { name: 'Sessões' })
+    const teacher = await within(picker).findByRole('combobox', { name: 'Professor' })
+    const search = within(picker).getByRole('searchbox', { name: 'Buscar por título' })
+    const user = userEvent.setup()
+
+    await user.type(search, '  SESSAO FINALIZADA  ')
+    expect(within(picker).getByRole('link', { name: /Sessão finalizada de teste/ })).toBeVisible()
+    expect(within(picker).queryByRole('link', { name: /Sessão mais recente/ })).toBeNull()
+
+    await user.selectOptions(teacher, recentSession.teacher.id)
+    expect(within(picker).getByText('Nenhuma sessão com esse título.')).toBeVisible()
+    await user.clear(search)
+    expect(within(picker).getByRole('link', { name: /Sessão mais recente/ })).toBeVisible()
+    expect(within(picker).queryByRole('link', { name: /Sessão finalizada de teste/ })).toBeNull()
+
+    await user.type(search, 'INF-TESTE')
+    expect(within(picker).getByText('Nenhuma sessão com esse título.')).toBeVisible()
   })
 
   it('CT-066 e CT-067 · reutiliza a consulta da T26 no Histórico sem som e sem stream', async () => {
@@ -567,6 +723,58 @@ describe('T30 em modo API com transporte simulado', () => {
     }
   })
 
+  it('CT-017 · edita somente o horário e atualiza o prazo da data local em UTC', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(new Date('2026-12-10T10:30').getTime())
+    sessionStatus = 'in_progress'
+    ownSession = true
+    sessionStartedAt = new Date('2026-12-10T09:00').toISOString()
+    sessionDeadline = new Date('2026-12-10T11:24').toISOString()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        async () =>
+          new Response(new ReadableStream(), {
+            headers: { 'content-type': 'text/event-stream' },
+          }),
+      ),
+    )
+
+    const user = userEvent.setup()
+    renderRoute(`/sessoes/${finishedId}/ao-vivo`, ['professor'], principalId)
+    const edit = await screen.findByRole('button', { name: 'Editar horário-limite' })
+    await user.click(edit)
+    const field = screen.getByLabelText('Novo horário-limite')
+    const save = screen.getByRole('button', { name: 'Salvar horário' })
+    const patches = () => calls.filter(({ method }) => method === 'patch')
+    expect(field).toHaveAttribute('type', 'time')
+    expect(field).toHaveValue('11:24')
+
+    fireEvent.change(field, { target: { value: '10:29' } })
+    await user.click(save)
+    expect(screen.getByRole('alert')).toHaveTextContent('Informe um horário-limite futuro.')
+
+    fireEvent.change(field, { target: { value: '13:01' } })
+    await user.click(save)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'O horário-limite deve ser de até 4 horas após o início.',
+    )
+    expect(patches()).toHaveLength(0)
+
+    fireEvent.change(field, { target: { value: '13:00' } })
+    await user.click(save)
+    expect(await screen.findByText('Horário-limite atualizado.')).toBeVisible()
+    expect(patches()).toHaveLength(1)
+    expect(patches()[0].url).toBe(`/api/v1/sessions/${finishedId}/deadline`)
+    expect(JSON.parse(patches()[0].data)).toEqual({
+      deadline: new Date('2026-12-10T13:00').toISOString(),
+    })
+    await waitFor(() =>
+      expect(screen.getByText('Horário-limite').parentElement).toHaveTextContent('13:00'),
+    )
+    await user.click(edit)
+    expect(screen.getByLabelText('Novo horário-limite')).toHaveValue('13:00')
+  })
+
   it('CT-085 · coordenador solicita relatório de uma sessão alheia', async () => {
     renderRoute(`/relatorios?sessao=${finishedId}`, ['coordenador'])
     const header = await screen.findByRole('heading', { name: historicalSession.title, level: 1 })
@@ -586,27 +794,71 @@ describe('T30 em modo API com transporte simulado', () => {
     expect(JSON.parse(post?.data)).toEqual({ type: 'general' })
   })
 
-  it('mantém os filtros avançados de Coordenação recolhidos e os aplica no servidor', async () => {
+  it('mantém o filtro de professor visível e os filtros avançados recolhidos acima das sessões', async () => {
     const user = userEvent.setup()
     renderRoute('/coordenacao', ['coordenador'])
     await screen.findByText(historicalSession.title)
-    expect(screen.getByLabelText('Estado')).not.toBeVisible()
-    await user.type(screen.getByLabelText('Nome do professor'), 'Professora')
-    await user.click(screen.getByText('Mais filtros'))
-    await user.type(screen.getByLabelText('Turma'), 'INF-TESTE')
-    await user.selectOptions(screen.getByLabelText('Estado'), 'finished')
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+    const sessions = screen.getByRole('region', { name: /^Sessões/ })
+    const filters = within(sessions).getByRole('form', { name: 'Filtros das sessões' })
+    const heading = within(sessions).getByRole('heading', { name: /^Sessões/ })
+    const list = within(sessions).getByRole('list')
+    expect(heading.compareDocumentPosition(filters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(filters.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const fields = within(filters)
+    const teacher = fields.getByRole('searchbox', { name: 'Nome do professor' })
+    const apply = fields.getByRole('button', { name: 'Aplicar filtros' })
+    expect(teacher).toBeVisible()
+    expect(fields.getByLabelText('Turma')).not.toBeVisible()
+    expect(fields.getByLabelText('Estado')).not.toBeVisible()
+    expect(fields.getByLabelText('Início')).not.toBeVisible()
+    await user.type(teacher, 'Professora')
+    await user.click(apply)
+    await waitFor(() =>
+      expect(
+        calls.filter(({ url }) => url === '/api/v1/coordination/sessions').at(-1)?.params,
+      ).toEqual({
+        page: 1,
+        size: 200,
+        class_group: undefined,
+        status: undefined,
+        from: undefined,
+        to: undefined,
+      }),
+    )
+    expect(await within(sessions).findByText(historicalSession.title)).toBeVisible()
+    expect(within(sessions).queryByText(recentSession.title)).toBeNull()
+    await user.click(fields.getByText('Mais filtros', { exact: true }))
+    expect(fields.getByLabelText('Turma')).toBeVisible()
+    const start = '2026-12-01T09:00'
+    const end = '2026-12-01T13:00'
+    await user.type(fields.getByLabelText('Turma'), 'INF-TESTE')
+    await user.selectOptions(fields.getByLabelText('Estado'), 'finished')
+    fireEvent.change(fields.getByLabelText('Início'), { target: { value: start } })
+    fireEvent.change(fields.getByLabelText('Fim'), { target: { value: end } })
+    await user.click(apply)
     await waitFor(() =>
       expect(
         calls.some(
           ({ url, params }) =>
             url === '/api/v1/coordination/sessions' &&
-            params.teacher_name === 'Professora' &&
+            params.teacher_name === undefined &&
             params.status === 'finished' &&
             params.class_group === 'INF-TESTE' &&
+            params.from === new Date(start).toISOString() &&
+            params.to === new Date(end).toISOString() &&
             params.page === 0,
         ),
       ).toBe(true),
+    )
+    expect(fields.getByText('Mais filtros (3)')).toBeVisible()
+    await user.click(fields.getByRole('button', { name: 'Limpar filtros' }))
+    expect(teacher).toHaveValue('')
+    expect(fields.getByLabelText('Turma')).toHaveValue('')
+    expect(fields.getByLabelText('Estado')).toHaveValue('')
+    await waitFor(() =>
+      expect(
+        calls.filter(({ url }) => url === '/api/v1/coordination/sessions').at(-1)?.params,
+      ).toEqual({ page: 0, size: 20 }),
     )
   })
 
@@ -619,7 +871,17 @@ describe('T30 em modo API com transporte simulado', () => {
     await user.click(screen.getByRole('link', { name: 'Ver trilha de auditoria completa' }))
     expect(router.state.location.pathname).toBe('/coordenacao/auditoria')
     expect(await screen.findByRole('heading', { name: 'Trilha de auditoria' })).toBeVisible()
-    expect(await screen.findByText('Não informado')).toBeVisible()
+    const records = within(
+      await within(screen.getByRole('region', { name: 'Registros' })).findByRole('list'),
+    )
+    expect(await records.findByText(historicalSession.teacher.name)).toBeVisible()
+    expect(records.getByText('Matrícula 90000001')).toBeVisible()
+    expect(records.getByText(historicalSession.title)).toBeVisible()
+    expect(records.getByText('Código da ação')).not.toBeVisible()
+    await user.click(records.getByText('Relatório solicitado'))
+    expect(records.getByText('report.requested')).toBeVisible()
+    expect(records.getByText('Relatório geral')).toBeVisible()
+    expect(calls.filter(({ url }) => url === '/api/v1/coordination/sessions')).toHaveLength(1)
     await user.type(screen.getByLabelText('Título da sessão'), historicalSession.title)
     await user.type(screen.getByLabelText('Nome do usuário'), 'Professora')
     await user.selectOptions(screen.getByLabelText('Ação'), 'report.requested')

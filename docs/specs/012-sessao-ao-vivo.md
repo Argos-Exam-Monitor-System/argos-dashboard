@@ -20,6 +20,8 @@ A T21 está integrada ao backend pelo [PR #49](https://github.com/Argos-Exam-Mon
 - O professor dono pode marcar alerta como analisado, editar horário-limite, trocar código (avisar que o anterior perde validade) e finalizar a sessão com confirmação na página. Mostrar sucesso ou erro vindo da API, impedir duplo envio e refletir o estado retornado e os eventos SSE. Reusar validação e formatação de prazo de acordo com o contrato vigente da ação. Mostrar o código em texto quando recebido pelo fluxo de início ou de troca, usando o estado em memória existente. A consulta da sessão só entrega o instante de geração e o SSE `code_changed` chega sem o texto. Invalidar o código local se a troca vier de outra aba. Recarregar a tela não regenera código.
 - Coordenador pode filtrar, selecionar alertas e abrir evidências de sessão de outro professor. As quatro ações de condução ficam indisponíveis para ele. Mostrar acesso negado para professor sem autorização e distinguir sessão inexistente, erro de carga, lista vazia e desconexão do SSE.
 
+Na edição do horário-limite, preencher o seletor de hora e minuto com o horário vigente. Ao salvar, combinar a seleção com a data atual no fuso do navegador e enviar o novo prazo em UTC.
+
 ## Contrato de integração
 
 Em desenvolvimento, usar o proxy Vite de `/api/v1`. Usar a composição da URL e a sessão Keycloak existentes. REST JSON reutiliza o cliente HTTP. SSE e print usam `fetch` com o token atual de acesso apenas no header `Authorization: Bearer`. Usar `VITE_DATA_SOURCE` para selecionar os adaptadores mock ou API, com a mesma tela e sem fallback silencioso.
