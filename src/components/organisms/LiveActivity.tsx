@@ -1,5 +1,6 @@
 ﻿import { useState } from 'react'
 import { EvidenceImage } from '@/components/molecules/EvidenceImage'
+import { eventTypeLabel, integrityReasonLabel } from '@/features/live/eventLabels'
 import {
   currentConnection,
   evidenceLabel,
@@ -11,22 +12,6 @@ import {
   type Snapshot,
 } from '@/features/live/model'
 
-const eventNames: Record<string, string> = {
-  process_started: 'Processo iniciado',
-  window_focus_changed: 'Troca de janela',
-  connection_lost: 'Conexão perdida',
-  participant_left: 'Saída voluntária',
-  participant_disconnected: 'Participante desconectado',
-  participant_reconnected: 'Participante reconectado',
-  windows_user_mismatch: 'Conta Windows divergente',
-  hmac_key_reissued: 'Chave de integridade emitida',
-  sequence_gap: 'Lacuna na sequência',
-  simultaneous_connection: 'Conexão simultânea',
-  computer_switch_authorized: 'Troca de computador autorizada',
-  evidence_inconsistent: 'Inconsistência na evidência',
-  evidence_event_missing: 'Evento da evidência ausente',
-}
-
 const filters = [
   ['all', 'Todos'],
   ['alert', 'Alertas'],
@@ -34,10 +19,6 @@ const filters = [
   ['reviewed', 'Analisados'],
 ] as const
 const clock = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
-
-function title(event: LiveEvent) {
-  return eventNames[event.type] ?? event.type.replaceAll('_', ' ')
-}
 
 function description(event: LiveEvent) {
   const value = event.data?.description ?? event.data?.name ?? event.data?.window_title
@@ -185,7 +166,7 @@ export function LiveActivity({
                 </time>
                 <span className="live-event-bar" />
                 <span>
-                  <strong>{title(event)}</strong>
+                  <strong>{eventTypeLabel(event.type).label}</strong>
                   <small>
                     {participants.get(event.participation_id)?.participant.name ?? 'Sessão'}
                     {description(event) && ` · ${description(event)}`}
@@ -247,13 +228,17 @@ function EventDetail({
   review: (id: string) => void
 }) {
   const alert = isAlert(event)
+  const type = eventTypeLabel(event.type)
+  const summary = description(event)
+  const reason =
+    event.type === 'event_chain_broken' ? integrityReasonLabel(event.data?.reason) : undefined
   const evidence = event.evidence
   const canOpen = evidence?.status === 'received' || evidence?.status === 'received_late'
   return (
     <>
       <header>
         <div>
-          <h2>{title(event)}</h2>
+          <h2>{type.label}</h2>
           <small>
             {participant}
             {hostname && ` · ${hostname}`} · {clock.format(new Date(event.occurred_at))}
@@ -265,11 +250,33 @@ function EventDetail({
       </header>
       {canOpen && <EvidenceImage key={evidence.id} source={source} id={evidence.id} />}
       <div className="live-detail-content">
-        {description(event) && <p>{description(event)}</p>}
+        {summary && summary.trim() !== reason?.label && <p>{summary}</p>}
         {event.classification_divergence && (
           <p>O cliente e a API classificaram este evento de forma diferente.</p>
         )}
         <dl>
+          {type.code !== undefined && (
+            <>
+              <dt>Código do tipo</dt>
+              <dd>
+                <code>{type.code}</code>
+              </dd>
+            </>
+          )}
+          {reason && (
+            <>
+              <dt>Motivo de integridade</dt>
+              <dd>
+                {reason.label}
+                {reason.code !== undefined && (
+                  <>
+                    {' '}
+                    · <code>{reason.code}</code>
+                  </>
+                )}
+              </dd>
+            </>
+          )}
           <dt>Origem</dt>
           <dd>{event.origin === 'server' ? 'API central' : 'Cliente ARGOS'}</dd>
           <dt>Evidência</dt>

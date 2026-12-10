@@ -28,21 +28,62 @@ const names = [
 ]
 const timestamp = (offset = 0) => new Date(Date.now() + offset).toISOString()
 
-function makeEvent(index: number, type: string, status?: Evidence['status'], age = 0): LiveEvent {
+function makeEvent(
+  index: number,
+  fields: Pick<LiveEvent, 'type' | 'origin' | 'classification' | 'data' | 'blacklist_item'>,
+  age = 0,
+): LiveEvent {
+  const occurredAt = timestamp(-age)
   return {
     id: crypto.randomUUID(),
     participation_id: `participacao-${index}`,
     connection_id: `conexao-${index}`,
-    origin: status ? 'client' : 'server',
-    classification: status || type === 'sequence_gap' ? 'alert' : 'record',
+    ...fields,
     classification_divergence: false,
-    type,
-    data: { description: status ? 'Aplicativo monitorado aberto durante a prova.' : undefined },
-    occurred_at: timestamp(-age),
-    received_at: timestamp(-age),
-    evidence: status ? { id: crypto.randomUUID(), sha256: 'a'.repeat(64), status } : undefined,
+    occurred_at: occurredAt,
+    received_at: occurredAt,
   }
 }
+
+function processAlert(index: number, status: Evidence['status'], age = 0): LiveEvent {
+  return {
+    ...makeEvent(
+      index,
+      {
+        type: 'process_started',
+        origin: 'client',
+        classification: 'alert',
+        blacklist_item: 'Aplicativo de demonstração',
+        data: {
+          name: 'demo.exe',
+          description: 'Aplicativo monitorado aberto durante a prova.',
+        },
+      },
+      age,
+    ),
+    evidence: { id: crypto.randomUUID(), sha256: 'a'.repeat(64), status },
+  }
+}
+
+function sequenceGap(missingFrom: number, missingTo: number, age = 0) {
+  return makeEvent(
+    10,
+    {
+      type: 'event_chain_broken',
+      origin: 'server',
+      classification: 'alert',
+      data: { reason: 'sequence_gap', missing_from: missingFrom, missing_to: missingTo },
+    },
+    age,
+  )
+}
+
+const voluntaryExit = {
+  type: 'participant_left',
+  origin: 'server',
+  classification: 'record',
+  data: {},
+} as const
 
 function syntheticJpeg() {
   const canvas = document.createElement('canvas')
@@ -110,15 +151,34 @@ export function makeMockServer() {
       ],
     })),
     events: [
-      makeEvent(0, 'process_started', 'received', 10_000),
-      makeEvent(2, 'process_started', 'pending', 20_000),
-      makeEvent(3, 'window_focus_changed', 'pending', 150_000),
-      makeEvent(4, 'connection_lost', undefined, 180_000),
-      makeEvent(5, 'participant_left', undefined, 190_000),
-      makeEvent(7, 'process_started', 'inconsistent', 200_000),
-      makeEvent(8, 'process_started', 'not_received', 210_000),
-      makeEvent(9, 'process_started', 'received_late', 220_000),
-      makeEvent(10, 'sequence_gap', undefined, 230_000),
+      processAlert(0, 'received', 10_000),
+      processAlert(2, 'pending', 20_000),
+      makeEvent(
+        3,
+        {
+          type: 'window_focus_changed',
+          origin: 'client',
+          classification: 'record',
+          data: { window_title: 'Prova · Banco de Dados' },
+        },
+        140_000,
+      ),
+      processAlert(3, 'pending', 150_000),
+      makeEvent(
+        4,
+        {
+          type: 'participant_disconnected',
+          origin: 'server',
+          classification: 'alert',
+          data: { last_seen_at: timestamp(-196_000) },
+        },
+        180_000,
+      ),
+      makeEvent(5, voluntaryExit, 190_000),
+      processAlert(7, 'inconsistent', 200_000),
+      processAlert(8, 'not_received', 210_000),
+      processAlert(9, 'received_late', 220_000),
+      sequenceGap(12, 14, 230_000),
     ],
   }
   let subscriber: { receive: (change: Change) => void; close: () => void } | undefined
@@ -204,11 +264,12 @@ export function makeMockServer() {
   return {
     source,
     code: () => code,
-    alert: () => saveEvent(makeEvent(0, 'process_started', 'received')),
+    alert: () => saveEvent(processAlert(0, 'received')),
     disconnect() {
       unavailableUntil = Date.now() + 2500
       subscriber?.close()
-      saveEvent(makeEvent(10, 'sequence_gap'))
+      // A lacuna de um participante é persistida enquanto o dashboard está sem SSE.
+      saveEvent(sequenceGap(31, 32))
     },
     advanceParticipant() {
       const item = state.participations[0]
@@ -245,7 +306,7 @@ export function makeMockServer() {
       }
       state = { ...state, participations: [updated, ...state.participations.slice(1)] }
       if (kind === 'left')
-        saveEvent({ ...makeEvent(0, 'participant_left'), connection_id: connection.id })
+        saveEvent({ ...makeEvent(0, voluntaryExit), connection_id: connection.id })
       subscriber?.receive({
         type: 'participant',
         kind,
