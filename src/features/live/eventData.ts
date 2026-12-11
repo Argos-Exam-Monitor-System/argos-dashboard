@@ -116,7 +116,7 @@ function generic(value: unknown): string {
   if (typeof value === 'boolean') return value ? 'Sim' : 'Não'
   if (typeof value === 'string') return value
   if (typeof value === 'number') return String(value)
-  return JSON.stringify(value)
+  return JSON.stringify(value, null, 2)
 }
 
 function mapped(values: Map<string, string>, value: unknown) {
@@ -164,10 +164,10 @@ export function eventDetails(event: LiveEvent): EventDetail[] {
     return index === -1 ? order.length : index
   }
   return Object.entries(event.data ?? {})
-    .filter(([key]) => {
+    .filter(([key, value]) => {
       // A descrição vira parágrafo e o motivo de integridade já tem linha própria no detalhe.
-      if (key === 'description') return false
-      return !(key === 'reason' && event.type === 'event_chain_broken')
+      if (!text(value)) return true
+      return key !== 'description' && !(key === 'reason' && event.type === 'event_chain_broken')
     })
     .sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))
     .map(([key, value]) => {

@@ -1,12 +1,14 @@
 import { http } from '@/services/http/cliente'
 import { env } from '@/config/env'
 import { demoSessionId } from '@/features/live/model'
+import { makeMockServer } from '@/features/live/mock'
 import { presetFixtures } from '@/services/presets'
 import type { Participation } from '@/services/participations'
 
 export const sessionsEndpoint = '/api/v1/sessions'
 
 export function deadlineFromLocalTime(time: string, now: number) {
+  if (!/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) return new Date(NaN)
   const deadline = new Date(now)
   const [hours, minutes] = time.split(':').map(Number)
   deadline.setHours(hours, minutes, 0, 0)
@@ -155,6 +157,44 @@ export async function getOwnTeacherId(signal: AbortSignal) {
 }
 
 const byOwner = new Map<string, AssessmentSession[]>()
+const mockServers = new WeakMap<AssessmentSession, ReturnType<typeof makeMockServer>>()
+
+function addMockServer(item: AssessmentSession, preview: boolean, code?: AccessCode) {
+  let current = item
+  const server = makeMockServer({
+    session: item,
+    code,
+    preview,
+    update(session) {
+      const items = ownSessions(session.teacher)
+      items[items.indexOf(current)] = session
+      mockServers.set(session, server)
+      current = session
+    },
+  })
+  mockServers.set(item, server)
+  return server
+}
+
+export function findMockSessionServer(
+  id: string,
+  teacher: AssessmentSession['teacher'],
+  institutional: boolean,
+) {
+  const assessment = findMockSession(id, teacher, institutional)
+  if (!assessment) return
+  const preview = assessment.status !== 'created'
+  return (
+    mockServers.get(assessment) ??
+    addMockServer(
+      assessment,
+      preview,
+      preview && assessment.status === 'in_progress'
+        ? { code: 'DEMO24', generated_at: assessment.code_generated_at }
+        : undefined,
+    )
+  )
+}
 
 function ownSessions(teacher: AssessmentSession['teacher']) {
   let items = byOwner.get(teacher.id)
@@ -166,6 +206,7 @@ function ownSessions(teacher: AssessmentSession['teacher']) {
       created_at: '2026-12-01T12:00:00Z',
       code_generated_at: '2026-12-01T12:00:00Z',
     }
+    const now = Date.now()
     items = [
       {
         ...base,
@@ -180,8 +221,8 @@ function ownSessions(teacher: AssessmentSession['teacher']) {
         id: teacher.id === demoTeacher.id ? 'd0000000-0000-4000-8000-000000000002' : demoSessionId,
         title: 'Prova 2 · Redes I',
         class_group: 'INF-2A',
-        deadline: '2026-12-03T17:00:00Z',
-        started_at: '2026-12-03T15:00:00Z',
+        deadline: new Date(now + 72 * 60_000).toISOString(),
+        started_at: new Date(now - 20 * 60_000).toISOString(),
         status: 'in_progress',
       },
       {
@@ -231,5 +272,7 @@ export function createMockSession(
     code_generated_at: timestamp,
   }
   ownSessions(teacher).unshift(item)
-  return { ...item, code: crypto.randomUUID().slice(0, 6).toUpperCase() }
+  const code = crypto.randomUUID().slice(0, 6).toUpperCase()
+  addMockServer(item, false, { code, generated_at: timestamp })
+  return { ...item, code }
 }

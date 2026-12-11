@@ -931,6 +931,10 @@ describe('T30 em modo API com transporte simulado', () => {
     await user.click(screen.getByRole('button', { name: /Iniciar sessão/ }))
     await user.click(await screen.findByRole('link', { name: 'Acompanhar ao vivo' }))
     const changeCode = await screen.findByRole('button', { name: 'Trocar código' })
+    expect(
+      screen.queryByRole('complementary', { name: 'Controles da demonstração' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Gerar alerta' })).not.toBeInTheDocument()
     expect(screen.getByText('NOV123')).toBeVisible()
     await waitFor(() => expect(changeCode).toBeEnabled())
     await user.click(changeCode)
@@ -963,8 +967,16 @@ describe('T30 em modo API com transporte simulado', () => {
     const field = screen.getByLabelText('Novo horário-limite')
     const save = screen.getByRole('button', { name: 'Salvar horário' })
     const patches = () => calls.filter(({ method }) => method === 'patch')
-    expect(field).toHaveAttribute('type', 'time')
     expect(field).toHaveValue('11:24')
+
+    await user.clear(field)
+    await user.click(save)
+    expect(field).toHaveAccessibleDescription('Informe o horário-limite.')
+
+    await user.type(field, '11:75')
+    await user.click(save)
+    expect(field).toHaveAccessibleDescription('Informe um horário válido no formato HH:mm.')
+    expect(field).toHaveFocus()
 
     fireEvent.change(field, { target: { value: '10:29' } })
     await user.click(save)

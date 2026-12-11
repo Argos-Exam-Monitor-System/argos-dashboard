@@ -4,6 +4,37 @@
 
 O professor responsável acompanha uma sessão em tempo real, consulta prints e conduz a sessão. O coordenador abre a mesma tela, inclusive para sessão de outro professor, com permissão de consulta.
 
+## Ajuste autorizado · rolagem dos detalhes da evidência (11/12/2026)
+
+Murilo solicitou nesta conversa limitar a altura dos detalhes quando houver muito
+texto e manter o botão de análise fora da área rolável, abaixo dela. O ajuste usa
+o painel compartilhado pelo Ao vivo e pelo Histórico, sem alterar permissões.
+
+- Detalhes com altura máxima de `min(24rem, 45dvh)` e rolagem vertical quando necessário.
+- Preservar texto completo, quebra de URLs e hashes e acesso à área por teclado.
+- Cabeçalho e prévia do print permanecem fora da rolagem dos detalhes.
+- Botão, estado de análise e orientação de análise humana ficam em rodapé separado.
+- Verificar textos longos e curtos em desktop e 390 px; executar build, lint,
+  formatação e suíte existente. Evidências e limitações serão registradas ao final.
+
+Validação em 11/12/2026: build, lint, formatação e `npm test -- --maxWorkers=1`
+passaram novamente sobre `develop` (`a56ada3`), com 259 testes em 13 arquivos.
+Permanece o aviso preexistente de chunk
+JavaScript acima de 500 kB. `git diff --check` passou.
+
+Após autorização expressa do Murilo para Playwright/Edge local, o componente real
+foi renderizado em página temporária com dados exclusivamente sintéticos. Em
+1440×900, 900×900, 390×844 e 390×667, URLs extensas ficaram na região rolável,
+sem transbordamento horizontal; a rolagem por teclado preservou a posição relativa
+do rodapé e a ação de análise funcionou. Texto curto não exigiu rolagem; registro,
+consulta sem permissão e alerta já analisado preservaram a ausência do botão.
+A inspeção visual confirmou o rodapé abaixo dos detalhes no desktop e em 390 px.
+
+Evidência: [resultados de rolagem](../evidencias/rolagem-evidencia-20261211.json).
+O navegador conectado estava indisponível; foi usado Edge headless autorizado.
+Não foi repetido o ensaio autenticado completo, nem houve deploy.
+Alteração na branch isolada `fix/painel-evidencia-rolagem`, pronta para revisão humana.
+
 ## Extensão aprovada · ingresso e retirada manual (11/12/2026)
 
 Murilo autorizou nesta conversa implementar os pedidos na tela ao vivo seguindo o

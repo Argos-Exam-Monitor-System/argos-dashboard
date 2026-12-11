@@ -7,9 +7,13 @@ import { SessionReports } from '@/components/organisms/SessionReports'
 import { env } from '@/config/env'
 import { sessionUuid } from '@/features/live/api'
 import { LiveError } from '@/features/live/model'
-import { makeMockServer } from '@/features/live/mock'
 import { reportSessionPath } from '@/routes/dashboard'
-import { getSessionDetails, findMockSession, listAllSessions } from '@/services/sessions'
+import {
+  getSessionDetails,
+  findMockSession,
+  findMockSessionServer,
+  listAllSessions,
+} from '@/services/sessions'
 import { reportError } from '@/services/reports'
 import { useResource } from '@/services/useResource'
 import { useDashboardIdentity } from '@/services/useSessionAccess'
@@ -32,6 +36,7 @@ export function ReportsPage() {
   const {
     teacher: { id, name },
     coordinator,
+    roles,
   } = useDashboardIdentity()
   const loadSessions = useCallback(
     (signal: AbortSignal) => listAllSessions({ id, name }, coordinator, {}, signal),
@@ -64,15 +69,17 @@ export function ReportsPage() {
     async (signal: AbortSignal) => {
       if (!selected) return
       if (env.mockResources) {
-        const assessment = findMockSession(selected, { id, name }, coordinator)
-        if (!assessment) throw new LiveError(404, 'Sessão não encontrada.')
-        const { participations } = await makeMockServer().source(['professor'], true).load(signal)
-        return { assessment, participations }
+        const teacher = { id, name }
+        const assessment = findMockSession(selected, teacher, coordinator)
+        const server = assessment && findMockSessionServer(selected, teacher, coordinator)
+        if (!assessment || !server) throw new LiveError(404, 'Sessão não encontrada.')
+        const snapshot = await server.source(roles, assessment.teacher.id === id).load(signal)
+        return { assessment: snapshot.session, participations: snapshot.participations }
       }
       if (!sessionUuid.test(selected)) throw new LiveError(404, 'Sessão não encontrada.')
       return getSessionDetails(selected, signal)
     },
-    [selected, id, name, coordinator],
+    [selected, id, name, coordinator, roles],
   )
   const detail = useResource(loadDetail)
   const context = detail.status === 'ready' ? detail.data : undefined

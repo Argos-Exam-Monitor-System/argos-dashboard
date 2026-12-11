@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import { ResourceError } from '@/components/molecules/ResourceError'
-import { env } from '@/config/env'
 import type { Participation } from '@/services/participations'
 import {
   downloadReport,
@@ -164,7 +163,7 @@ export function SessionReports({
           tabIndex={requestTarget === undefined ? undefined : 0}
         >
           {result.reports?.map((report) => (
-            <li key={report.id}>
+            <li key={report.id} data-report-id={report.id}>
               <div>
                 <strong>{report.type === 'general' ? 'PDF geral' : 'PDF individual'}</strong>
                 <p className="t17-muted">
@@ -183,20 +182,17 @@ export function SessionReports({
                 <span className="session-status" data-report-status={report.status} role="status">
                   {labels[report.status]}
                 </span>
-                {report.status === 'ready' &&
-                  (env.mockResources ? (
-                    <small>PDF disponível no modo API</small>
-                  ) : (
-                    <button
-                      type="button"
-                      className="t17-secondary icon-action"
-                      disabled={Boolean(downloading) || retryAfter?.id === report.id}
-                      onClick={() => void download(report)}
-                    >
-                      <InterfaceIcon name="download" />
-                      {downloading === report.id ? 'Baixando…' : 'Baixar'}
-                    </button>
-                  ))}
+                {report.status === 'ready' && (
+                  <button
+                    type="button"
+                    className="t17-secondary icon-action"
+                    disabled={Boolean(downloading) || retryAfter?.id === report.id}
+                    onClick={() => void download(report)}
+                  >
+                    <InterfaceIcon name="download" />
+                    {downloading === report.id ? 'Baixando…' : 'Baixar'}
+                  </button>
+                )}
                 {report.status === 'failed' && (
                   <button
                     type="button"

@@ -196,12 +196,18 @@ describe('Dados do evento no detalhe', () => {
     expect(list).toEqual([
       { key: 'campo_novo', label: 'campo_novo', value: '<b>x</b>', known: false },
       { key: 'desconhecido_ok', label: 'desconhecido_ok', value: 'Não', known: false },
-      { key: 'lista', label: 'lista', value: '[1,2]', known: false },
+      { key: 'lista', label: 'lista', value: '[\n  1,\n  2\n]', known: false },
       { key: 'vazio', label: 'vazio', value: '—', known: false },
     ])
   })
 
   it('preserva valores fora do formato esperado', () => {
+    const token = 'x'.repeat(500)
+    const nested = { payload: [{ token }] }
+    const structured = eventDetails(
+      event('event_chain_broken', { description: nested, reason: nested }),
+    )
+    expect(structured.map(({ value }) => JSON.parse(value))).toEqual([nested, nested])
     expect(
       details(
         event('clock_changed', { kind: 'outro', shift_seconds: 1.5, offset_minutes_to: 'x' }),

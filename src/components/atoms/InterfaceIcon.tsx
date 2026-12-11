@@ -4,6 +4,7 @@ const paths = {
   previous: 'm15 6-6 6 6 6',
   calendar:
     'M4 8h16M8 4v4m8-4v4M6 5h12a2 2 0 0 1 2 2v12a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a2 2 0 0 1 2-2Zm2 8h2m4 0h2m-8 3h2',
+  clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 4v5l3 2',
   history: 'M3 12a9 9 0 1 1 2.5 6.2M3 5v7h7m2-5v5l3 2',
   report: 'M6 3h8l4 4v14H6zM14 3v5h4M9 12h6m-6 4h6',
   download: 'M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5',

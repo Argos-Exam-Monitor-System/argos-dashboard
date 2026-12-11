@@ -287,8 +287,13 @@ function EventDetail({
           onOpen={onOpenEvidence}
         />
       )}
-      <div className="live-detail-content">
-        {summary && summary.trim() !== reason?.label && <p>{summary}</p>}
+      <div
+        className="live-detail-content"
+        role="region"
+        aria-label="Informações do evento"
+        tabIndex={0}
+      >
+        {summary && summary !== reason?.label && <p>{summary}</p>}
         {event.classification_divergence && (
           <p>O cliente e a API classificaram este evento de forma diferente.</p>
         )}
@@ -355,19 +360,23 @@ function EventDetail({
         {evidence?.status === 'inconsistent' && (
           <p>O hash recebido diverge do hash declarado no evento.</p>
         )}
-        {alert && canReview && !event.reviewed_at && (
-          <button
-            type="button"
-            className="login-action"
-            disabled={busy}
-            onClick={() => review(event.id)}
-          >
-            Marcar como analisado
-          </button>
-        )}
-        {event.reviewed_at && <p>Analisado às {clock.format(new Date(event.reviewed_at))}.</p>}
-        {alert && <small>Use o alerta e o print como apoio à análise humana.</small>}
       </div>
+      {(alert || event.reviewed_at) && (
+        <div className="live-detail-footer">
+          {alert && canReview && !event.reviewed_at && (
+            <button
+              type="button"
+              className="login-action"
+              disabled={busy}
+              onClick={() => review(event.id)}
+            >
+              Marcar como analisado
+            </button>
+          )}
+          {event.reviewed_at && <p>Analisado às {clock.format(new Date(event.reviewed_at))}.</p>}
+          {alert && <small>Use o alerta e o print como apoio à análise humana.</small>}
+        </div>
+      )}
     </>
   )
 }
