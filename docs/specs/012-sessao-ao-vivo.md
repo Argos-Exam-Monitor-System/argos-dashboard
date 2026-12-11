@@ -74,6 +74,17 @@ A consulta de eventos é paginada (`page` começa em 0, `size` padrão 50 e máx
 | `not_received`                    | Não recebida                                |
 | `inconsistent`                    | Inconsistente, com indicação da divergência |
 
+Solicitação aprovada por Murilo em 11/12/2026: enquanto o print está `pending`,
+reservar sua área de prévia e centralizar um ícone simples de carregamento animado.
+Manter o indicador durante o download, substituindo-o pela imagem quando disponível.
+Não buscar conteúdo antes de `received`/`received_late`; preservar os rótulos de
+evidência, fornecer nome acessível e respeitar preferência por movimento reduzido.
+
+Validação local deste ajuste: build, lint, formatação e 249 testes PASS. O teste
+existente cobre a transição de pendente para download e imagem, sem buscar o JPEG
+antes da disponibilidade. Playwright/Edge com login real e metadados sintéticos
+confirmou o indicador em desktop/390 px, animação ativa e movimento reduzido.
+
 O contrato não expõe a data de início da pendência em `EvidenceRef`. Usar `Event.received_at` como referência para o cálculo local, sujeito à confirmação do time se houver outro campo no backend em uso. Atualizar o rótulo ao cruzar o limite mesmo sem novo evento. Atualizar o estado do print ao receber o evento correspondente ou pela recarga REST. A atualização do SSE quando a evidência chega pertence à T23. Usar um JPEG sintético no mock. Exibir o JPEG retornado pela API via URL de objeto criada do blob, revogando-a ao trocar de evento ou desmontar. Tratar imagem indisponível e erros HTTP sem inventar um novo estado de evidência. Se o contrato em uso responder `409` para pendente ou inconsistente, mostrar a informação sem abrir o arquivo. As decisões de integridade e ausência final vêm do backend.
 
 ### Reconexão

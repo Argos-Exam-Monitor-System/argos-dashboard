@@ -278,8 +278,14 @@ function EventDetail({
           {alert ? 'Alerta' : 'Informativo'}
         </span>
       </header>
-      {canOpen && (
-        <EvidenceImage key={evidence.id} source={source} id={evidence.id} onOpen={onOpenEvidence} />
+      {evidence && (canOpen || evidence.status === 'pending') && (
+        <EvidenceImage
+          key={evidence.id}
+          source={source}
+          id={evidence.id}
+          pending={evidence.status === 'pending'}
+          onOpen={onOpenEvidence}
+        />
       )}
       <div className="live-detail-content">
         {summary && summary.trim() !== reason?.label && <p>{summary}</p>}

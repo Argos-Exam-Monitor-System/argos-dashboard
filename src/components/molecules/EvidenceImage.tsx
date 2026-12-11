@@ -7,10 +7,12 @@ export function EvidenceImage({
   source,
   id,
   onOpen,
+  pending = false,
 }: {
   source: LiveSource
   id: string
   onOpen: () => void
+  pending?: boolean
 }) {
   const [url, setUrl] = useState<string>()
   const [error, setError] = useState('')
@@ -19,6 +21,7 @@ export function EvidenceImage({
   const headingId = useId()
 
   useEffect(() => {
+    if (pending) return
     const controller = new AbortController()
     let objectUrl: string | undefined
     void source
@@ -43,7 +46,7 @@ export function EvidenceImage({
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [id, source])
+  }, [id, source, pending])
 
   function imageFailed() {
     if (dialog.current?.open) dialog.current.close()
@@ -52,9 +55,9 @@ export function EvidenceImage({
 
   return (
     <div className="live-evidence">
-      {error ? (
+      {error && !pending ? (
         <p role="alert">{error}</p>
-      ) : url ? (
+      ) : url && !pending ? (
         <>
           <button
             type="button"
@@ -88,7 +91,13 @@ export function EvidenceImage({
           </dialog>
         </>
       ) : (
-        <p role="status">Carregando print…</p>
+        <div
+          className="live-evidence-loading"
+          role="status"
+          aria-label={pending ? 'Aguardando print' : 'Carregando print'}
+        >
+          <span className="live-evidence-spinner" aria-hidden="true" />
+        </div>
       )}
     </div>
   )
