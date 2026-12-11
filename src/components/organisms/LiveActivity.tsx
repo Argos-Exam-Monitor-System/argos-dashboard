@@ -40,6 +40,7 @@ export function LiveActivity({
   canReview,
   busy,
   review,
+  onRemove,
 }: {
   snapshot: Snapshot
   exits: ReadonlyMap<string, ParticipantExit>
@@ -49,6 +50,7 @@ export function LiveActivity({
   canReview: boolean
   busy: boolean
   review: (id: string) => void
+  onRemove?: (id: string) => void
 }) {
   const [person, setPerson] = useState<string>()
   const [filter, setFilter] = useState<(typeof filters)[number][0]>('all')
@@ -104,7 +106,7 @@ export function LiveActivity({
               item.connections.at(-1)?.computer.hostname
             const count = counts.get(item.id) ?? 0
             return (
-              <li key={item.id}>
+              <li key={item.id} className="live-student-entry">
                 <button
                   type="button"
                   className="live-student"
@@ -132,6 +134,17 @@ export function LiveActivity({
                     </span>
                   )}
                 </button>
+                {onRemove && session.status === 'in_progress' && item.status === 'approved' && (
+                  <button
+                    type="button"
+                    className="t17-secondary live-remove"
+                    aria-label={`Retirar ${item.participant.name} da sessão`}
+                    disabled={busy}
+                    onClick={() => onRemove(item.id)}
+                  >
+                    Retirar
+                  </button>
+                )}
               </li>
             )
           })}
@@ -197,6 +210,12 @@ export function LiveActivity({
             source={source}
             now={now}
             participant={participants.get(selected.participation_id)?.participant.name ?? 'Sessão'}
+            removedBy={
+              selected.type === 'participant_removed' &&
+              selected.data.removed_by === session.teacher.id
+                ? session.teacher.name
+                : undefined
+            }
             hostname={
               participants
                 .get(selected.participation_id)
@@ -220,6 +239,7 @@ function EventDetail({
   source,
   now,
   participant,
+  removedBy,
   hostname,
   canReview,
   busy,
@@ -230,6 +250,7 @@ function EventDetail({
   source: LiveSource
   now: number
   participant: string
+  removedBy?: string
   hostname?: string
   canReview: boolean
   busy: boolean
@@ -257,8 +278,14 @@ function EventDetail({
           {alert ? 'Alerta' : 'Informativo'}
         </span>
       </header>
-      {canOpen && (
-        <EvidenceImage key={evidence.id} source={source} id={evidence.id} onOpen={onOpenEvidence} />
+      {evidence && (canOpen || evidence.status === 'pending') && (
+        <EvidenceImage
+          key={evidence.id}
+          source={source}
+          id={evidence.id}
+          pending={evidence.status === 'pending'}
+          onOpen={onOpenEvidence}
+        />
       )}
       <div className="live-detail-content">
         {summary && summary.trim() !== reason?.label && <p>{summary}</p>}
@@ -294,14 +321,22 @@ function EventDetail({
               <dd>{event.blacklist_item}</dd>
             </>
           )}
-          {eventDetails(event).map(({ key, label, value, known }) => (
-            <Fragment key={key}>
-              <dt>{known ? label : <code>{label}</code>}</dt>
-              <dd>{value}</dd>
-            </Fragment>
-          ))}
+          {eventDetails(event)
+            .filter(({ key }) => key !== 'removed_by' || !removedBy)
+            .map(({ key, label, value, known }) => (
+              <Fragment key={key}>
+                <dt>{known ? label : <code>{label}</code>}</dt>
+                <dd>{value}</dd>
+              </Fragment>
+            ))}
           <dt>Origem</dt>
           <dd>{event.origin === 'server' ? 'API central' : 'Cliente ARGOS'}</dd>
+          {removedBy && (
+            <>
+              <dt>Retirado por</dt>
+              <dd>{removedBy}</dd>
+            </>
+          )}
           <dt>Evidência</dt>
           <dd>
             <span className="live-pill" data-evidence={evidence?.status}>

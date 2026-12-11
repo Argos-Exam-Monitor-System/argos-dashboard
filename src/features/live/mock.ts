@@ -356,6 +356,49 @@ export function makeMockServer(initial = defaultMockSession()) {
     }
   }
 
+  function changeParticipation(id: string, kind: 'approve' | 'reject' | 'remove'): Participation {
+    checkActive()
+    const item = state.participations.find((participation) => participation.id === id)
+    if (!item) throw new LiveError(404, 'O pedido não está mais disponível.')
+
+    const removing = kind === 'remove'
+    if (item.status !== (removing ? 'approved' : 'pending'))
+      throw new LiveError(409, 'O estado da participação mudou.')
+
+    const status = { approve: 'approved', reject: 'rejected', remove: 'ended' } as const
+    const updated: Participation = {
+      ...item,
+      status: status[kind],
+      late_entry: kind === 'approve' ? state.session.status === 'in_progress' : item.late_entry,
+      connections: kind === 'approve' ? item.connections : closeConnections(item),
+    }
+    state = {
+      ...state,
+      participations: state.participations.map((entry) => (entry.id === id ? updated : entry)),
+    }
+    const connectionId = (currentConnection(item) ?? item.connections[0])?.id
+    publish({
+      type: 'participant',
+      kind: removing ? 'removed' : updated.status,
+      participationId: id,
+      connectionId,
+      occurredAt: timestamp(),
+    })
+    if (removing && connectionId) {
+      saveEvent({
+        ...makeEvent(0, {
+          type: 'participant_removed',
+          origin: 'server',
+          classification: 'record',
+          data: { removed_by: session.teacher.id },
+        }),
+        participation_id: id,
+        connection_id: connectionId,
+      })
+    }
+    return updated
+  }
+
   function room(roles: string[], isOwner: boolean) {
     const { checkWrite } = access(roles, isOwner)
     return {
@@ -381,28 +424,7 @@ export function makeMockServer(initial = defaultMockSession()) {
       },
       decide(id: string, decision: 'approve' | 'reject') {
         checkWrite()
-        checkActive()
-        const item = state.participations.find((participation) => participation.id === id)
-        if (!item || item.status !== 'pending')
-          throw new LiveError(409, 'O pedido não está mais pendente.')
-        const approved = decision === 'approve'
-        const updated: Participation = {
-          ...item,
-          status: approved ? 'approved' : 'rejected',
-          late_entry: approved && state.session.status === 'in_progress',
-          connections: approved ? item.connections : closeConnections(item),
-        }
-        state = {
-          ...state,
-          participations: state.participations.map((entry) => (entry.id === id ? updated : entry)),
-        }
-        publish({
-          type: 'participant',
-          kind: updated.status,
-          participationId: id,
-          connectionId: item.connections[0]?.id,
-          occurredAt: timestamp(),
-        })
+        changeParticipation(id, decision)
       },
     }
   }
@@ -442,6 +464,9 @@ export function makeMockServer(initial = defaultMockSession()) {
           const reviewed = { ...event, reviewed_at: timestamp(), reviewed_by: session.teacher.id }
           saveEvent(reviewed)
           return reviewed
+        }
+        if (action.kind === 'approve' || action.kind === 'reject' || action.kind === 'remove') {
+          return changeParticipation(action.participationId, action.kind)
         }
         if (action.kind === 'code') return renewCode()
         if (action.kind === 'end') return endSession()

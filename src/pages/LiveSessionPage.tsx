@@ -27,7 +27,13 @@ import {
 } from '@/features/live/model'
 import { watchLive, type ConnectionState } from '@/features/live/watch'
 import { waitingRoomPath } from '@/routes/dashboard'
-import { authorizeConnection, pendingSwitch, switchErrors } from '@/services/participations'
+import {
+  authorizeConnection,
+  decisionErrors,
+  pendingSwitch,
+  removalErrors,
+  switchErrors,
+} from '@/services/participations'
 import {
   deadlineFromLocalTime,
   findMockSession,
@@ -37,6 +43,7 @@ import {
 import { useDashboardIdentity, useSessionAccess } from '@/services/useSessionAccess'
 import './LiveSessionPage.css'
 import './SessionHeading.css'
+import './SessionWorkflow.css'
 
 const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
 const time = new Intl.DateTimeFormat('pt-BR', { timeStyle: 'short' })
@@ -51,6 +58,9 @@ const successes = {
   deadline: 'Horário-limite atualizado.',
   end: 'Sessão encerrada.',
   authorize: 'Troca de computador autorizada.',
+  approve: 'Participação aprovada.',
+  reject: 'Participação recusada.',
+  remove: 'Aluno retirado da sessão.',
 }
 const coordinatorRole = ['coordenador']
 type LiveAction = Action | { kind: 'authorize'; participationId: string; connectionId: string }
@@ -167,6 +177,10 @@ function LiveContent({
   const control = useRef<ReturnType<typeof watchLive>>(null)
   const lifetime = useRef<AbortController>(null)
   const actionPending = useRef(false)
+  const removalHeading = useRef<HTMLHeadingElement>(null)
+  const actionNotice = useRef<HTMLParagraphElement>(null)
+  const removalTrigger = useRef<HTMLElement | null>(null)
+  const [removalId, setRemovalId] = useState<string>()
   const audio = useRef<AudioContext>(null)
   const [audible, setAudible] = useState(false)
   const [recent, setRecent] = useState<string>()
@@ -184,6 +198,15 @@ function LiveContent({
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
   const [success, setSuccess] = useState('')
+
+  useEffect(() => {
+    if (removalId) removalHeading.current?.focus()
+  }, [removalId])
+
+  useEffect(() => {
+    if ([successes.approve, successes.reject, successes.remove].includes(success))
+      actionNotice.current?.focus()
+  }, [success])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -277,9 +300,18 @@ function LiveContent({
       signal.aborted ||
       !conductor ||
       actionPending.current ||
+      connection.state !== 'live' ||
       !assessment ||
       (action.kind !== 'review' && !running) ||
       (action.kind === 'review' && !canReview) ||
+      ((action.kind === 'approve' || action.kind === 'reject') &&
+        !snapshot?.participations.some(
+          (item) => item.id === action.participationId && item.status === 'pending',
+        )) ||
+      (action.kind === 'remove' &&
+        !snapshot?.participations.some(
+          (item) => item.id === action.participationId && item.status === 'approved',
+        )) ||
       (action.kind === 'authorize' &&
         (!canAuthorize ||
           !snapshot?.participations.some(
@@ -309,17 +341,31 @@ function LiveContent({
         setCode(result)
       } else if ('classification' in result) {
         control.current?.updateEvent(result)
-      } else if (result.status === 'finished') {
+      } else if (!('participant' in result) && result.status === 'finished') {
         codes?.delete(id)
         setCode(undefined)
       }
       control.current?.reconcile()
+      if (action.kind === 'remove') setRemovalId(undefined)
       setConfirmation(undefined)
       setSuccess(successes[action.kind])
     } catch (error) {
       if (signal.aborted) return
       const status = errorStatus(error)
-      if (action.kind === 'authorize' && status !== undefined && switchErrors[status]) {
+      if (
+        (action.kind === 'approve' || action.kind === 'reject') &&
+        status !== undefined &&
+        decisionErrors[status]
+      ) {
+        setFailure(decisionErrors[status])
+        if (status === 404 || status === 409) control.current?.reconcile()
+      } else if (action.kind === 'remove' && status !== undefined && removalErrors[status]) {
+        setFailure(removalErrors[status])
+        if (status === 404 || status === 409) {
+          setRemovalId(undefined)
+          control.current?.reconcile()
+        }
+      } else if (action.kind === 'authorize' && status !== undefined && switchErrors[status]) {
         setFailure(switchErrors[status])
         if (status === 404 || status === 409) {
           setView(undefined)
@@ -396,6 +442,10 @@ function LiveContent({
   const controlsDisabled = busy || connection.state !== 'live'
   const switches = snapshot.participations.filter((item) =>
     item.connections.some((connection) => pendingSwitch(item, connection.id)),
+  )
+  const requests = snapshot.participations.filter((item) => item.status === 'pending')
+  const removalTarget = snapshot.participations.find(
+    (item) => item.id === removalId && item.status === 'approved',
   )
 
   return (
@@ -496,7 +546,7 @@ function LiveContent({
           {assessment.status === 'finished' && (
             <SessionLink id={id} destination="history" label="Consultar histórico" />
           )}
-          {assessment.status === 'created' && (
+          {assessment.status !== 'finished' && mockConductor === undefined && (
             <Link className="workflow-link" to={waitingRoomPath(id)}>
               Abrir sala de espera
             </Link>
@@ -534,8 +584,84 @@ function LiveContent({
             )}
           </div>
         </div>
-        {success && <p role="status">{success}</p>}
+        {success && (
+          <p role="status" ref={actionNotice} tabIndex={-1}>
+            {success}
+          </p>
+        )}
         {failure && <p role="alert">{failure}</p>}
+        {removalId && running && conductor && (
+          <section className="live-confirm" aria-labelledby="live-removal-heading">
+            <h2 id="live-removal-heading" ref={removalHeading} tabIndex={-1}>
+              Retirar aluno da sessão?
+            </h2>
+            <p>
+              {removalTarget
+                ? `${removalTarget.participant.name} (${removalTarget.participant.registration}) · ${currentConnection(removalTarget)?.computer.hostname ?? 'Computador não informado'}. Todas as conexões serão encerradas. Para voltar, o aluno precisará pedir ingresso e ser aprovado novamente.`
+                : 'O estado da participação mudou. Confira os dados atualizados.'}
+            </p>
+            <div className="t17-actions">
+              <button
+                type="button"
+                className="t17-secondary"
+                disabled={busy}
+                onClick={() => {
+                  setRemovalId(undefined)
+                  removalTrigger.current?.focus()
+                }}
+              >
+                Cancelar retirada
+              </button>
+              {removalTarget && (
+                <button
+                  type="button"
+                  className="t17-secondary t17-danger"
+                  disabled={controlsDisabled}
+                  onClick={() => void act({ kind: 'remove', participationId: removalTarget.id })}
+                >
+                  Confirmar retirada
+                </button>
+              )}
+            </div>
+          </section>
+        )}
+        {running && (
+          <section className="live-requests" aria-labelledby="live-requests-heading">
+            <div className="live-section-heading">
+              <div>
+                <h2 id="live-requests-heading">Pedidos de ingresso</h2>
+                <p className="t17-muted" role="status" aria-live="polite">
+                  {requests.length === 0
+                    ? 'Nenhum pedido aguardando aprovação.'
+                    : `${requests.length} ${requests.length === 1 ? 'pedido aguardando' : 'pedidos aguardando'} aprovação.`}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="t17-secondary"
+                disabled={controlsDisabled}
+                onClick={() => control.current?.reconcile()}
+              >
+                Atualizar pedidos
+              </button>
+            </div>
+            {requests.length > 0 && (
+              <>
+                <p className="t17-muted">
+                  {conductor
+                    ? 'Confira o participante e o computador antes de aprovar ou recusar.'
+                    : 'O professor responsável decide os pedidos de ingresso.'}
+                </p>
+                <ParticipationList
+                  participations={requests}
+                  canDecide={conductor}
+                  busy={controlsDisabled}
+                  onDecide={(participationId, kind) => void act({ kind, participationId })}
+                />
+              </>
+            )}
+          </section>
+        )}
         {running && switches.length > 0 && (
           <section className="live-confirm" aria-label="Pedidos de troca de computador">
             <h2>Trocas de computador</h2>
@@ -611,6 +737,16 @@ function LiveContent({
           canReview={canReview}
           busy={controlsDisabled}
           review={(eventId) => void act({ kind: 'review', eventId })}
+          onRemove={
+            conductor && running
+              ? (participationId) => {
+                  removalTrigger.current = document.activeElement as HTMLElement | null
+                  setFailure('')
+                  setSuccess('')
+                  setRemovalId(participationId)
+                }
+              : undefined
+          }
         />
         {running && (
           <details className="live-connection">

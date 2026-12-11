@@ -4,6 +4,30 @@
 
 O professor responsável acompanha uma sessão em tempo real, consulta prints e conduz a sessão. O coordenador abre a mesma tela, inclusive para sessão de outro professor, com permissão de consulta.
 
+## Extensão aprovada · ingresso e retirada manual (11/12/2026)
+
+Murilo autorizou nesta conversa implementar os pedidos na tela ao vivo seguindo o
+design system existente e aprovou explicitamente a retirada manual e o novo ingresso.
+Esta extensão cobre RF-21, RF-22, RN-22 e a decisão `1112-retirada`.
+
+- Exibir **Pedidos de ingresso**, contador e vazio, atualizados por REST/SSE. Reusar
+  `ParticipationList` e `ConnectionDetails`: matrícula, computador, conta Windows,
+  indicação de ingresso tardio e situação inicial. Dono aprova/recusa pelos endpoints
+  existentes, sem sair do acompanhamento. Oferecer atualização e acesso à Sala de espera.
+- Na lista de alunos, dono retira participação aprovada com confirmação identificando
+  aluno/computador e explicando que novo ingresso exige aprovação. A rota
+  `POST /participations/{id}/remove` é definida na SPEC-029 do backend. Não apagar dados.
+- Distinguir **Retirado** de **Saiu**, inclusive após recarga e no histórico, usando
+  `participant_removed` e SSE `removed`. Preservar retorno automático após queda no
+  mesmo computador quando a participação segue aprovada. Retirada e saída não impedem
+  novo pedido pendente na mesma participação.
+- Coordenador de sessão alheia apenas consulta; sem ações na sessão finalizada ou
+  durante reconexão. Impedir envio concorrente; informar 403/404/409 e falhas de rede.
+- Usar cartões, tokens, botões e espaçamentos compartilhados. Validar teclado,
+  confirmação/cancelamento e desktop/390 px quando o navegador estiver acessível.
+
+Registro de verificações desta extensão ao final desta spec.
+
 ## Entregas
 
 1. **Preparação com mock.** Entregar a rota protegida `/sessoes/:id/ao-vivo` com cenário demonstrável e identificado como demonstração. Exercitar alerta, os estados de print, participantes, ações do professor, consulta pelo coordenador e reconexão com atualização de estado. Usar fixtures sintéticas e um roteiro reproduzível. O login segue pelo Keycloak.
@@ -49,6 +73,17 @@ A consulta de eventos é paginada (`page` começa em 0, `size` padrão 50 e máx
 | `received_late`                   | Recebida com atraso e pode abrir            |
 | `not_received`                    | Não recebida                                |
 | `inconsistent`                    | Inconsistente, com indicação da divergência |
+
+Solicitação aprovada por Murilo em 11/12/2026: enquanto o print está `pending`,
+reservar sua área de prévia e centralizar um ícone simples de carregamento animado.
+Manter o indicador durante o download, substituindo-o pela imagem quando disponível.
+Não buscar conteúdo antes de `received`/`received_late`; preservar os rótulos de
+evidência, fornecer nome acessível e respeitar preferência por movimento reduzido.
+
+Validação local deste ajuste: build, lint, formatação e 249 testes PASS. O teste
+existente cobre a transição de pendente para download e imagem, sem buscar o JPEG
+antes da disponibilidade. Playwright/Edge com login real e metadados sintéticos
+confirmou o indicador em desktop/390 px, animação ativa e movimento reduzido.
 
 O contrato não expõe a data de início da pendência em `EvidenceRef`. Usar `Event.received_at` como referência para o cálculo local, sujeito à confirmação do time se houver outro campo no backend em uso. Atualizar o rótulo ao cruzar o limite mesmo sem novo evento. Atualizar o estado do print ao receber o evento correspondente ou pela recarga REST. A atualização do SSE quando a evidência chega pertence à T23. Usar um JPEG sintético no mock. Exibir o JPEG retornado pela API via URL de objeto criada do blob, revogando-a ao trocar de evento ou desmontar. Tratar imagem indisponível e erros HTTP sem inventar um novo estado de evidência. Se o contrato em uso responder `409` para pendente ou inconsistente, mostrar a informação sem abrir o arquivo. As decisões de integridade e ausência final vêm do backend.
 
@@ -186,3 +221,90 @@ Foram disparadas três ondas de 50 requisições concorrentes pelo navegador, um
 | **Total** | **150** |  **150** |  **0** |        **0** | **249,2 ms** | **486,8 ms** | **508,5 ms** |
 
 O **p95 de 486,8 ms cumpriu a meta de 2.000 ms** neste ambiente. Os 150 IDs exibidos também foram encontrados na consulta REST de alertas persistidos. A captura individual ficou em `%TEMP%\argos-pd15-resultados.json`, com UUIDs, instantes relativos da aba e latências, sem Bearers ou chaves. A primeira tentativa, descartada para o cálculo de latência, manteve 50 participantes, mas recebeu 150 respostas `503` e zero `202` após falha na inicialização do RabbitMQ. A rodada acima foi feita em nova sessão após a importação da topologia e a confirmação dos quatro consumidores.
+
+## Validação da extensão de 11/12/2026
+
+Implementação preparada para revisão humana. A alteração preexistente de
+`package-lock.json` foi preservada fora desta entrega.
+
+- `npm.cmd run build`, `npm.cmd run lint` e `npm.cmd run format:check`: PASS.
+  O build avisa sobre o tamanho do chunk principal; nenhuma dependência foi adicionada.
+- `npm.cmd test`: PASS inicial, 102 testes em nove arquivos. Uma rodada concorrente
+  com a inicialização do Docker e a análise Java teve três timeouts. A repetição
+  `npm.cmd test -- --maxWorkers=1` passou os mesmos 102 testes, sem alterar critérios.
+- Os testes novos cobrem aprovação/recusa, ingresso tardio, novo pedido após
+  encerramento, sucesso/403/404/409/500, prevenção de envio concorrente, consulta
+  de sessão alheia, confirmação/cancelamento da retirada, foco de teclado,
+  identificação do professor e sessão finalizada. As regras distinguem retirada
+  de saída após recarga e permitem novo pedido pendente.
+- A [SPEC-029 do backend](https://github.com/Argos-Exam-Monitor-System/argos-backend/blob/feat/retirar-participante-da-sessao/docs/specs/029-retirada-manual-participante.md)
+  registra `clean verify` com a seleção pertinente: 622 testes, incluindo retirada,
+  novo ingresso, heartbeat sem credenciais após retirada, SSE e permissões com
+  PostgreSQL/RabbitMQ isolados.
+- Após os ajustes finais de foco e identificação do professor, build, lint,
+  formatação e os 16 testes de `LiveSessionPage.test.tsx` passaram novamente.
+  A auditoria ganhou o rótulo e filtro **Aluno retirado pelo professor**.
+
+### Ensaio com a dashboard e o núcleo nativo do client
+
+O [roteiro reproduzível](../../tests/e2e/participations.py) usa login PKCE real no
+Keycloak local, dashboard em `VITE_DATA_SOURCE=api`, API Java e PostgreSQL/RabbitMQ
+em banco/vhost isolados. O `protocol_probe` usa o Agent Rust, a fila, o heartbeat,
+a assinatura e o envio reais; as observações são sintéticas e não usam coletores
+do desktop. Nenhuma autenticação foi substituída.
+
+```powershell
+# Na raiz da infra; JAVA_HOME aponta para JDK 21 e os serviços locais estão ativos.
+cargo build --locked --manifest-path argos-client/Cargo.toml -p argos-client --example protocol_probe
+python argos-dashboard/tests/e2e/participations.py --output "$env:TEMP/argos-ui-admission-e2e-20261211"
+# Para reutilizar somente os processos identificados no manifesto desse ensaio:
+python argos-dashboard/tests/e2e/participations.py --reuse-services --output "$env:TEMP/argos-ui-admission-e2e-20261211"
+```
+
+Resultado: **13 verificações PASS**, registradas no
+[relatório sem credenciais](../evidencias/participacoes-e2e-20261211.json).
+Cobertura: criação/início pela UI, ingresso tardio por SSE, aprovação e evento
+assinado persistido, reconexão no mesmo computador sem nova aprovação, consulta
+do coordenador e proibição de conduzir sessão alheia, cancelamento/retirada,
+heartbeat encerrado sem chave, repetição 409, recusa e nova aprovação, troca de
+computador, retirada com troca pendente, histórico/auditoria após recarga e
+sessão finalizada. Todos os dados são sintéticos.
+
+Playwright com Edge/Chromium local foi autorizado por Murilo após indisponibilidade
+do capturador da conversa. Capturas em desktop e 390 px foram inspecionadas e
+comparadas ao artboard **Sessão ao vivo** de `docs/ARGOS · Dashboard v2.html`.
+O painel e os controles permanecem legíveis, sem rolagem horizontal no teste móvel.
+A primeira tentativa parou por um seletor de teste ambíguo de horário-limite;
+o seletor foi corrigido com correspondência exata, sem mudar a aplicação.
+
+Os artefatos locais estão em `%TEMP%/argos-ui-admission-e2e-20261211`; uma busca
+por valores secretos do ambiente e padrões JWT não encontrou credenciais nos
+artefatos. O roteiro deixa os serviços e dados isolados para revisão, sem apagar
+volumes ou recursos existentes.
+
+Limites: o ensaio não instala o MSI nem exercita bandeja, coletores Windows,
+políticas do laboratório ou produção. A revisão humana e a publicação coordenada
+da API e da dashboard continuam pendentes.
+
+### Atualização da base antes dos PRs
+
+A entrega foi reaplicada sobre `develop` em `b66fa07`, em checkout isolado,
+preservando as mudanças recentes de usabilidade, auditoria e apresentação de
+eventos. O gerador de eventos da demonstração passou a usar o formato atual;
+o roteiro E2E passou a preencher o campo de horário no formato `HH:mm` vigente.
+
+- Build, lint e formatação: PASS após a integração.
+- `npm.cmd test -- --maxWorkers=1`: **249 testes PASS em 13 arquivos**.
+- Novo ensaio com a API baseada em `9beb197`: **13 verificações PASS**, sem
+  substituição de autenticação, com dados sintéticos e isolamento de banco/vhost.
+- Capturas revisadas: [desktop](../evidencias/participacoes-desktop-20261211.png),
+  [390 px](../evidencias/participacoes-mobile-20261211.png) e
+  [confirmação](../evidencias/retirada-confirmacao-20261211.png).
+- Artefatos da nova rodada: `%TEMP%/argos-pr-participations-20261211`.
+  O relatório versionado identifica as bases usadas. A busca por credenciais do
+  ambiente e padrões JWT passou novamente.
+
+Em worktrees fora da raiz da infra, o roteiro aceita `ARGOS_E2E_INFRA_ROOT`,
+`ARGOS_E2E_BACKEND_ROOT` e `ARGOS_E2E_API_JAR`. Sem essas variáveis, usa os
+checkouts irmãos e o JAR padrão do backend. A preparação exige portas locais
+livres; `--reuse-services` confere os PIDs do manifesto antes de usar os serviços.
