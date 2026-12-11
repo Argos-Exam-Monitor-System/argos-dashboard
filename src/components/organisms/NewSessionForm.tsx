@@ -197,7 +197,7 @@ export function NewSessionForm({
             <p role="status">
               Sessão criada. Código de ingresso: <strong>{created.code}</strong>
             </p>
-            {!env.mockResources && created.id && (
+            {created.id && (
               <Link className="workflow-link session-room-link" to={waitingRoomPath(created.id)}>
                 Abrir sala de espera
               </Link>

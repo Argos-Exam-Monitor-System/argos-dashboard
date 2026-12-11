@@ -1,8 +1,16 @@
+import { env } from '@/config/env'
 import { session } from '@/features/auth/session'
 import { downloadReport } from '@/services/reports'
 
-describe('download de PDF', () => {
+describe('download de PDF no modo API', () => {
+  const mode = env.mockResources
+
+  beforeEach(() => {
+    env.mockResources = false
+  })
+
   afterEach(() => {
+    env.mockResources = mode
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     vi.useRealTimers()
@@ -44,6 +52,27 @@ describe('download de PDF', () => {
     expect(click).toHaveBeenCalledOnce()
     await vi.runAllTimersAsync()
     expect(revoke).toHaveBeenCalledWith('blob:temporaria')
+  })
+
+  it('renova o Bearer quando a API recusa o token e repete pelo endpoint integrado', async () => {
+    const accessToken = vi
+      .spyOn(session, 'accessToken')
+      .mockResolvedValueOnce('atual')
+      .mockResolvedValueOnce('renovado')
+    const fetchPdf = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+    vi.stubGlobal('fetch', fetchPdf)
+
+    await expect(downloadReport('r1', new AbortController().signal)).rejects.toMatchObject({
+      status: 404,
+    })
+    expect(accessToken.mock.calls).toEqual([[30], [-1]])
+    expect(fetchPdf.mock.calls.map(([url, init]) => [url, init.headers.Authorization])).toEqual([
+      [expect.stringMatching(/\/api\/v1\/reports\/r1\/download$/), 'Bearer atual'],
+      [expect.stringMatching(/\/api\/v1\/reports\/r1\/download$/), 'Bearer renovado'],
+    ])
   })
 
   it('respeita Retry-After e recusa corpo que não é PDF', async () => {

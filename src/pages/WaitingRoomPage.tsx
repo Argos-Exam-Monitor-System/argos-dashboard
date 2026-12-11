@@ -1,5 +1,5 @@
 import { isAxiosError } from 'axios'
-import { useCallback, useId, useRef, useState } from 'react'
+import { useCallback, useId, useMemo, useRef, useState } from 'react'
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import type { EntryCodeStore } from '@/features/auth/entryCodes'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
@@ -10,6 +10,8 @@ import { ResourceError } from '@/components/molecules/ResourceError'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { WaitingRoomHeader } from '@/components/organisms/WaitingRoomHeader'
 import { env } from '@/config/env'
+import { exampleParticipant } from '@/features/live/mock'
+import { errorStatus, LiveError } from '@/features/live/model'
 import { liveSessionPath, waitingRoomPreviewPath } from '@/routes/dashboard'
 import { http } from '@/services/http/cliente'
 import {
@@ -19,12 +21,15 @@ import {
   type Participation,
 } from '@/services/participations'
 import {
+  findMockSession,
+  findMockSessionServer,
   getOwnTeacherId,
   sessionsEndpoint,
   type AccessCode,
   type AssessmentSession,
 } from '@/services/sessions'
 import { useResource } from '@/services/useResource'
+import { useDashboardIdentity } from '@/services/useSessionAccess'
 
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 
@@ -32,31 +37,6 @@ type RoomAction =
   | { name: 'start' | 'end' | 'code' }
   | { name: 'approve' | 'reject'; participation: string }
   | { name: 'authorize'; participation: string; connection: string }
-
-const exampleParticipant: Participation = {
-  id: 'participacao-demo',
-  participant: {
-    id: 'aluno-demo',
-    name: 'Ana · Participante de exemplo',
-    registration: 'DEMO-001',
-  },
-  status: 'pending',
-  late_entry: false,
-  connections: [
-    {
-      id: 'conexao-demo',
-      computer: { id: 'maquina-demo', hostname: 'LAB-DEMO-07' },
-      status: 'online',
-      windows_user: 'aluno.demo',
-      windows_user_mismatch: false,
-      os: 'Windows 11',
-      initial_state: {
-        programs: [{ name: 'Editor de texto' }],
-        monitors: [{ id: 'Monitor 1', primary: true }],
-      },
-    },
-  ],
-}
 
 const exampleParticipants = [
   ['Ana Ribeiro', 'pending'],
@@ -107,7 +87,7 @@ function ParticipationCounts({
 }
 
 function readFailure(error: unknown) {
-  const status = isAxiosError(error) ? error.response?.status : undefined
+  const status = errorStatus(error)
   if (status === 401 || status === 403) return 'Você não tem acesso a esta sala de espera.'
   if (status === 404) return 'Sessão não encontrada.'
   return 'Não foi possível carregar a sala de espera.'
@@ -136,7 +116,7 @@ export function WaitingRoomPage() {
               <div>
                 <h2 id="demo-participants">Conferência presencial</h2>
                 <p className="t17-muted">
-                  Demonstração com dados fictícios. As decisões ficam disponíveis em sessões reais.
+                  Demonstração com dados fictícios. Para decidir pedidos, abra uma sessão criada.
                 </p>
               </div>
               <ParticipationCounts pending={5} approved={2} rejected={1} />
@@ -147,17 +127,13 @@ export function WaitingRoomPage() {
       </>
     )
   }
-  if (id && uuid.test(id) && !env.mockResources) return <WaitingRoom key={id} id={id} />
+  if (uuid.test(id)) return <WaitingRoom key={id} id={id} />
 
   return (
     <>
       <PageHeading title="Sala de espera" />
       <div className="container sessions-content">
-        <p>
-          {env.mockResources
-            ? 'A sala de espera está disponível no modo API.'
-            : 'Sessão não encontrada.'}
-        </p>
+        <p>Sessão não encontrada.</p>
         <BackToSessions />
       </div>
     </>
@@ -168,18 +144,33 @@ function WaitingRoom({ id }: { id: string }) {
   const sessionCodes = useOutletContext<EntryCodeStore | null>()
   const [code, setCode] = useState(() => sessionCodes?.get(id))
   const endpoint = `${sessionsEndpoint}/${id}`
+  const { teacher, coordinator, roles } = useDashboardIdentity()
+  const mockSession = env.mockResources ? findMockSession(id, teacher, coordinator) : undefined
+  const mockServer = mockSession && findMockSessionServer(id, teacher, coordinator)
+  const mockOwner = mockSession?.teacher.id === teacher.id
+  const mockRoom = useMemo(() => mockServer?.room(roles, mockOwner), [mockServer, roles, mockOwner])
   const loadSession = useCallback(
     async (signal: AbortSignal) => {
+      if (env.mockResources) {
+        if (!mockRoom) throw new LiveError(404, 'Sessão não encontrada.')
+        const { session } = await mockRoom.load(signal)
+        return { session, isOwner: mockOwner }
+      }
       const { data } = await http.get<AssessmentSession>(endpoint, { signal })
       const teacherId = await getOwnTeacherId(signal)
       return { session: data, isOwner: data.teacher.id === teacherId }
     },
-    [endpoint],
+    [endpoint, mockOwner, mockRoom],
   )
   const loadParticipations = useCallback(
-    async (signal: AbortSignal) =>
-      (await http.get<Participation[]>(`${endpoint}/participations`, { signal })).data,
-    [endpoint],
+    async (signal: AbortSignal) => {
+      if (env.mockResources) {
+        if (!mockRoom) throw new LiveError(404, 'Sessão não encontrada.')
+        return (await mockRoom.load(signal)).participations
+      }
+      return (await http.get<Participation[]>(`${endpoint}/participations`, { signal })).data
+    },
+    [endpoint, mockRoom],
   )
   const details = useResource(loadSession)
   const participations = useResource(loadParticipations)
@@ -197,7 +188,7 @@ function WaitingRoom({ id }: { id: string }) {
   const active = current && current.status !== 'finished'
   const canConduct = active && details.status === 'ready' && details.data.isOwner
   const entries = participations.status === 'ready' ? participations.data : []
-  const mayAuthorize = canConduct
+  const mayAuthorize = canConduct && !env.mockResources
   const pendingCount = entries.filter(({ status }) => status === 'pending').length
   const approvedCount = entries.filter(({ status }) => status === 'approved').length
   const rejectedCount = entries.filter(({ status }) => status === 'rejected').length
@@ -230,13 +221,17 @@ function WaitingRoom({ id }: { id: string }) {
     setFailure('')
     try {
       if (action.name === 'start') {
-        const { data } = await http.post<AssessmentSession>(`${endpoint}/start`)
+        const data = mockRoom
+          ? mockRoom.start()
+          : (await http.post<AssessmentSession>(`${endpoint}/start`)).data
         setConfirmedSession(data)
         setNotice('Sessão iniciada.')
         participations.reload()
       } else if (action.name === 'end') {
         if (current.status !== 'created') return
-        const { data } = await http.post<AssessmentSession>(`${endpoint}/end`)
+        const data = mockRoom
+          ? mockRoom.end()
+          : (await http.post<AssessmentSession>(`${endpoint}/end`)).data
         setConfirmedSession(data)
         sessionCodes?.delete(id)
         setCode(undefined)
@@ -244,7 +239,9 @@ function WaitingRoom({ id }: { id: string }) {
         setNotice('Sessão cancelada.')
         participations.reload()
       } else if (action.name === 'code') {
-        const { data } = await http.post<AccessCode>(`${endpoint}/code`)
+        const data = mockRoom
+          ? mockRoom.code()
+          : (await http.post<AccessCode>(`${endpoint}/code`)).data
         sessionCodes?.set(id, data)
         setCode(data)
         setConfirmedSession({ ...current, code_generated_at: data.generated_at })
@@ -256,7 +253,8 @@ function WaitingRoom({ id }: { id: string }) {
           await authorizeConnection(action.participation, action.connection)
           setNotice('Troca de computador autorizada.')
         } else {
-          await http.post(`${participantPath}/${action.name}`)
+          if (mockRoom) mockRoom.decide(action.participation, action.name)
+          else await http.post(`${participantPath}/${action.name}`)
           setNotice(action.name === 'approve' ? 'Participação aprovada.' : 'Participação recusada.')
         }
         participations.reload()
@@ -272,9 +270,9 @@ function WaitingRoom({ id }: { id: string }) {
         return
       }
       setFailure(
-        response?.status === 409
+        errorStatus(error) === 409
           ? 'O estado mudou. Atualize a sala de espera e tente novamente.'
-          : response?.status === 403
+          : errorStatus(error) === 403
             ? 'Você não tem autorização para esta ação.'
             : response?.data?.detail || 'Não foi possível concluir a ação. Tente novamente.',
       )

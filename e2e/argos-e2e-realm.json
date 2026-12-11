@@ -1,0 +1,69 @@
+{
+  "realm": "argos-e2e",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "professor"
+      },
+      {
+        "name": "participante"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "argos-dashboard",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:41753/sessoes"],
+      "webOrigins": ["http://127.0.0.1:41753"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://127.0.0.1:41753/login"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "professor-e2e",
+      "enabled": true,
+      "firstName": "Professor",
+      "lastName": "E2E",
+      "email": "professor-e2e@example.invalid",
+      "emailVerified": true,
+      "realmRoles": ["professor"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ARGOS_E2E_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "participante-e2e",
+      "enabled": true,
+      "firstName": "Participante",
+      "lastName": "E2E",
+      "email": "participante-e2e@example.invalid",
+      "emailVerified": true,
+      "realmRoles": ["participante"],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${ARGOS_E2E_PASSWORD}",
+          "temporary": false
+        }
+      ]
+    }
+  ]
+}
