@@ -149,7 +149,11 @@ it('amplia o mesmo print e mantém o modal aberto quando chega um evento mais re
     )
     const { rerender, unmount } = render(view([event]))
     const user = userEvent.setup()
-    const preview = await screen.findByRole('button', { name: 'Ampliar print' })
+    const preview = await screen.findByRole('button', { name: 'Ampliar captura de tela' })
+    const image = within(preview).getByAltText('')
+    expect(image).toBeVisible()
+    expect(image).toHaveAttribute('src', imageUrl)
+    expect(screen.queryByText('Ampliar print')).not.toBeInTheDocument()
     const dialog = screen.getByRole<HTMLDialogElement>('dialog', { hidden: true })
     dialog.showModal = () => {
       dialog.open = true
@@ -158,13 +162,12 @@ it('amplia o mesmo print e mantém o modal aberto quando chega um evento mais re
       dialog.open = false
     }
 
-    await user.click(preview)
+    await user.click(image)
     const modal = within(screen.getByRole('dialog', { name: 'Print do evento' }))
     const close = modal.getByRole('button', { name: 'Fechar print' })
     expect(close).toHaveFocus()
     expect(close.textContent).toBe('')
     expect(modal.getAllByRole('button')).toEqual([close])
-    expect(preview.querySelector('img')).toHaveAttribute('src', imageUrl)
     expect(modal.getByRole('img')).toHaveAttribute('src', imageUrl)
 
     rerender(
@@ -176,7 +179,8 @@ it('amplia o mesmo print e mantém o modal aberto quando chega um evento mais re
     expect(screen.getByRole('dialog', { name: 'Print do evento' })).toBe(dialog)
     await user.click(close)
     expect(screen.queryByRole('dialog')).toBeNull()
-    await user.click(preview)
+    preview.focus()
+    await user.keyboard('{Enter}')
     expect(modal.getByRole('img')).toHaveAttribute('src', imageUrl)
     expect(fetchEvidence).toHaveBeenCalledExactlyOnceWith(evidence.id, expect.any(AbortSignal))
     expect(createObjectURL).toHaveBeenCalledOnce()
@@ -187,11 +191,12 @@ it('amplia o mesmo print e mantém o modal aberto quando chega um evento mais re
   }
 })
 
-it.each(['pending', 'not_received', 'inconsistent'] as const)(
-  'mantém a ampliação indisponível para evidência %s',
+it.each([undefined, 'pending', 'not_received', 'inconsistent'] as const)(
+  'mantém a ampliação indisponível com status de evidência %s',
   async (status) => {
-    const details = await renderEvent({ evidence: { id: 'print', sha256: 'a'.repeat(64), status } })
-    expect(details.queryByRole('button', { name: 'Ampliar print' })).toBeNull()
+    const evidence = status && { id: 'print', sha256: 'a'.repeat(64), status }
+    const details = await renderEvent({ evidence })
+    expect(details.queryByRole('button')).toBeNull()
     expect(details.queryByRole('dialog', { hidden: true })).toBeNull()
   },
 )

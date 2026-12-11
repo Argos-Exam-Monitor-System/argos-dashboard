@@ -59,6 +59,7 @@ export function EvidenceImage({
           <button
             type="button"
             className="live-evidence-preview"
+            aria-label="Ampliar captura de tela"
             aria-haspopup="dialog"
             onClick={(event) => {
               event.currentTarget.focus()
@@ -68,7 +69,6 @@ export function EvidenceImage({
             }}
           >
             <img src={url} alt="" onError={imageFailed} />
-            <span>Ampliar print</span>
           </button>
           <dialog className="live-evidence-dialog" ref={dialog} aria-labelledby={headingId}>
             <div className="live-evidence-dialog-bar">
