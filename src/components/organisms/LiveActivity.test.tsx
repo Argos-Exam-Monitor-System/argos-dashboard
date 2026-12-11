@@ -234,3 +234,37 @@ it('mantém a lista de eventos acessível por teclado sem cortar os itens antigo
     'Ocorrência 0',
   )
 })
+
+it('expõe todos os valores extensos no painel focável e mantém a ação de análise', async () => {
+  const source = makeMockServer().source(['professor'], true)
+  const snapshot = await source.load(new AbortController().signal)
+  const review = vi.fn()
+  const token = 'a'.repeat(500)
+  const event = {
+    ...snapshot.events[0],
+    classification: 'alert' as const,
+    reviewed_at: undefined,
+    evidence: undefined,
+    data: Object.fromEntries(
+      Array.from({ length: 70 }, (_, index) => [`campo_${index}`, token + index]),
+    ),
+  }
+  render(
+    <LiveActivity
+      snapshot={{ ...snapshot, events: [event] }}
+      source={source}
+      exits={new Map()}
+      now={Date.now()}
+      canReview
+      busy={false}
+      review={review}
+    />,
+  )
+  const details = screen.getByRole('region', { name: 'Detalhes do evento' })
+  expect(details).toHaveAttribute('tabindex', '0')
+  expect(within(details).getByText('campo_69').closest('dt')?.nextElementSibling?.textContent).toBe(
+    token + '69',
+  )
+  await userEvent.click(within(details).getByRole('button', { name: 'Marcar como analisado' }))
+  expect(review).toHaveBeenCalledExactlyOnceWith(event.id)
+})

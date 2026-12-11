@@ -313,7 +313,8 @@
   scroll-padding-block: 8px;
   padding: 8px;
 }
-.live-timeline:focus-visible {
+.live-timeline:focus-visible,
+.live-detail:focus-visible {
   outline: 2px solid var(--acento);
   outline-offset: 2px;
 }
@@ -386,7 +387,11 @@
   color: var(--tinta-suave);
 }
 .live-detail {
+  min-inline-size: 0;
+  max-block-size: min(46rem, 82dvh);
+  overflow: auto;
   overflow-wrap: anywhere;
+  scroll-padding-block: 8px;
 }
 .live-detail header {
   display: flex;
@@ -409,13 +414,19 @@
 }
 .live-detail-content dl {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: fit-content(42%) minmax(0, 1fr);
   align-items: baseline;
   gap: 6px 12px;
   font-size: 14px;
 }
 .live-detail-content dt {
   color: var(--tinta-suave);
+}
+.live-detail-content :is(dd, p) {
+  white-space: pre-wrap;
+}
+.live-detail .live-pill {
+  white-space: normal;
 }
 .live-evidence {
   display: grid;

@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { EstadoConsulta } from '@/components/EstadoConsulta'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { SessionField } from '@/components/molecules/SessionField'
+import { TimeField } from '@/components/molecules/TimeField'
 import { PresetForm } from '@/components/organisms/PresetForm'
 import { env } from '@/config/env'
 import { waitingRoomPath } from '@/routes/dashboard'
@@ -55,14 +56,17 @@ export function NewSessionForm({
     const class_group = read('class_group')
     const description = read('description')
     const now = Date.now()
-    const deadline = deadlineFromLocalTime(read('deadline'), now)
+    const localTime = read('deadline')
+    const deadline = deadlineFromLocalTime(localTime, now)
     const deadlineTime = deadline.getTime()
     const preset_id = read('preset_id')
     const invalid: Errors = {}
     if (!title || title.length > 200) invalid.title = 'Informe um título de até 200 caracteres.'
     if (!class_group || class_group.length > 100)
       invalid.class_group = 'Informe uma turma de até 100 caracteres.'
-    if (Number.isNaN(deadlineTime)) invalid.deadline = 'Informe o horário-limite.'
+    if (!localTime) invalid.deadline = 'Informe o horário-limite.'
+    else if (Number.isNaN(deadlineTime))
+      invalid.deadline = 'Informe um horário válido no formato HH:mm.'
     else if (deadlineTime <= now) invalid.deadline = 'Informe um horário-limite futuro.'
     else if (deadlineTime > now + maxDeadlineWindow)
       invalid.deadline = 'Informe um horário-limite de até quatro horas a partir de agora.'
@@ -124,7 +128,7 @@ export function NewSessionForm({
                 {(props) => <input {...props} required maxLength={100} placeholder="Ex.: INF-3A" />}
               </SessionField>
               <SessionField name="deadline" label="Horário-limite" error={errors.deadline}>
-                {(props) => <input {...props} required type="time" />}
+                {(props) => <TimeField {...props} required />}
               </SessionField>
             </div>
             <SessionField
