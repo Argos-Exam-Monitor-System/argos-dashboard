@@ -90,6 +90,8 @@ describe('Sessões no contrato T05', () => {
     const send = screen.getByRole('button', { name: /Criar sessão/ })
     await user.dblClick(send)
     expect(send).toBeDisabled()
+    expect(screen.getByLabelText('Horário-limite')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Selecionar horário' })).toBeDisabled()
     const posts = () => adapter.mock.calls.filter(([config]) => config.method === 'post')
     expect(posts()).toHaveLength(1)
     expect(JSON.parse(posts()[0][0].data)).toEqual({
@@ -136,6 +138,65 @@ describe('Sessões no contrato T05', () => {
     expect(field).toHaveFocus()
     expect(field).toHaveValue(value)
     expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+  })
+
+  it.each(['24:00', '12:60', '12:30:00', '1:30', ':30'])(
+    'rejeita o horário digitado %s sem enviar a criação',
+    async (value) => {
+      const adapter = serve((config) =>
+        config.url === presets ? presetPage(presetFixtures) : empty,
+      )
+      renderSessions()
+      const user = await fill(undefined, value)
+      await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
+      expect(screen.getByLabelText('Horário-limite')).toHaveAccessibleDescription(
+        'Informe um horário válido no formato HH:mm.',
+      )
+      expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+    },
+  )
+
+  it('seleciona, cancela e limpa o horário sem submeter o formulário', async () => {
+    const adapter = serve((config) => {
+      if (config.url === presets) return presetPage(presetFixtures)
+      return config.method === 'post' ? { code: 'ABC123' } : empty
+    })
+    renderSessions()
+    const user = await fill(undefined, '12:05')
+    const field = screen.getByLabelText('Horário-limite')
+    const trigger = screen.getByRole('button', { name: 'Selecionar horário' })
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { hidden: true })
+    dialog.showModal = () => {
+      dialog.open = true
+    }
+    dialog.close = () => {
+      dialog.open = false
+    }
+    const picker = within(dialog)
+
+    await user.click(trigger)
+    expect(picker.getByRole('listbox', { name: 'Hora' })).toHaveValue('12')
+    expect(picker.getByRole('listbox', { name: 'Minuto' })).toHaveValue('05')
+    await user.selectOptions(picker.getByLabelText('Hora'), '13')
+    await user.click(picker.getByRole('button', { name: 'Cancelar' }))
+    expect(field).toHaveValue('12:05')
+
+    await user.click(trigger)
+    await user.click(picker.getByRole('button', { name: 'Limpar' }))
+    expect(field).toHaveValue('')
+
+    await user.click(trigger)
+    await user.selectOptions(picker.getByLabelText('Hora'), '14')
+    await user.selectOptions(picker.getByLabelText('Minuto'), '00')
+    await user.click(picker.getByRole('button', { name: 'Aplicar horário' }))
+    expect(field).toHaveValue('14:00')
+    expect(adapter.mock.calls.every(([config]) => config.method === 'get')).toBe(true)
+
+    await user.click(screen.getByRole('button', { name: /Criar sessão/ }))
+    expect(await screen.findByText('ABC123')).toBeVisible()
+    const post = adapter.mock.calls.find(([config]) => config.method === 'post')?.[0]
+    expect(JSON.parse(post?.data).deadline).toBe(new Date('2026-12-03T14:00').toISOString())
+    expect(field).toHaveValue('')
   })
 
   it('usa a data local do envio se o formulário ficar aberto durante a virada do dia', async () => {

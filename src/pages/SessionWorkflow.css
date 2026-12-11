@@ -354,8 +354,7 @@
   border-bottom: 1px solid var(--pergaminho);
 }
 
-.recognition summary,
-.connection-detail summary {
+.recognition summary {
   cursor: pointer;
 }
 
@@ -604,8 +603,12 @@
   flex: 0 0 100%;
 }
 
-.connection-meta details[open] {
-  flex-basis: 100%;
+.t17-secondary.initial-state-trigger {
+  min-height: 36px;
+  border-color: transparent;
+  color: var(--tinta);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .connection-authorization {
@@ -643,9 +646,21 @@
   cursor: pointer;
 }
 
-.calendar-trigger:hover,
+.calendar-trigger:not(:disabled):hover,
 .calendar-nav-button:hover {
   background: var(--ouro);
+}
+
+.time-field-control input {
+  font-variant-numeric: tabular-nums;
+}
+
+.time-field-control input:not(:disabled):hover:not([aria-invalid='true']) {
+  border-color: var(--tinta-suave);
+}
+
+.time-field-control input:disabled {
+  opacity: 0.65;
 }
 
 .calendar-dialog {
@@ -667,6 +682,51 @@
 .calendar-dialog h3 {
   margin: 0 0 14px;
   font-size: 1.2rem;
+}
+
+.calendar-dialog.initial-state-dialog {
+  width: min(calc(100% - 24px), 600px);
+  max-height: min(44rem, calc(100dvh - 24px));
+  overflow-wrap: anywhere;
+}
+
+.initial-state-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.initial-state-dialog header {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--pergaminho-suave);
+}
+
+.initial-state-dialog h3,
+.initial-state-dialog p {
+  margin: 0;
+}
+
+.initial-state-dialog header p {
+  color: var(--tinta-suave);
+}
+
+.initial-state-data {
+  overflow: auto;
+  padding-inline: 4px;
+  scroll-padding-block: 8px;
+}
+
+.initial-state-data:focus-visible {
+  outline-offset: -2px;
+}
+
+.initial-state-data ul {
+  margin: 4px 0 8px;
+  padding-inline-start: 20px;
+  white-space: pre-wrap;
 }
 
 .calendar-navigation {
@@ -713,6 +773,22 @@
 
 .calendar-time select {
   font-variant-numeric: tabular-nums;
+}
+
+.time-dialog .calendar-time select {
+  appearance: auto;
+  padding: 4px;
+  background: var(--papiro);
+}
+
+.time-dialog option {
+  padding: 4px 8px;
+  text-align: center;
+}
+
+.time-dialog option:checked {
+  box-shadow: inset 0 0 0 100px var(--tinta);
+  color: var(--papiro);
 }
 
 .calendar-actions {

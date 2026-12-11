@@ -8,6 +8,7 @@ import type { Participation } from '@/services/participations'
 export const sessionsEndpoint = '/api/v1/sessions'
 
 export function deadlineFromLocalTime(time: string, now: number) {
+  if (!/^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(time)) return new Date(NaN)
   const deadline = new Date(now)
   const [hours, minutes] = time.split(':').map(Number)
   deadline.setHours(hours, minutes, 0, 0)

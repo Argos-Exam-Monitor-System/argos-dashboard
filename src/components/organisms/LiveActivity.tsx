@@ -1,4 +1,4 @@
-﻿import { Fragment, useState } from 'react'
+﻿import { Fragment, useLayoutEffect, useRef, useState } from 'react'
 import { EvidenceImage } from '@/components/molecules/EvidenceImage'
 import { eventDetails, eventSummary } from '@/features/live/eventData'
 import { eventTypeLabel, integrityReasonLabel } from '@/features/live/eventLabels'
@@ -55,6 +55,7 @@ export function LiveActivity({
   const [person, setPerson] = useState<string>()
   const [filter, setFilter] = useState<(typeof filters)[number][0]>('all')
   const [selection, setSelection] = useState<string>()
+  const detail = useRef<HTMLElement>(null)
   const { events, participations, session } = snapshot
   const visible = events
     .filter((event) => {
@@ -72,6 +73,11 @@ export function LiveActivity({
         b.id.localeCompare(a.id),
     )
   const selected = visible.find((event) => event.id === selection) ?? visible[0]
+  const selectedId = selected?.id
+  useLayoutEffect(() => {
+    if (detail.current) detail.current.scrollTop = 0
+  }, [selectedId])
+
   const participants = new Map(participations.map((item) => [item.id, item]))
   const counts = new Map<string, number>()
   for (const event of events) {
@@ -202,7 +208,12 @@ export function LiveActivity({
           {visible.length === 0 && <li className="live-empty">Nada registrado com este filtro.</li>}
         </ul>
       </section>
-      <section className="live-detail" aria-label="Detalhes do evento">
+      <section
+        ref={detail}
+        className="live-detail"
+        aria-label="Detalhes do evento"
+        tabIndex={selected ? 0 : undefined}
+      >
         {selected ? (
           <EventDetail
             key={selected.id}
@@ -288,7 +299,7 @@ function EventDetail({
         />
       )}
       <div className="live-detail-content">
-        {summary && summary.trim() !== reason?.label && <p>{summary}</p>}
+        {summary && summary !== reason?.label && <p>{summary}</p>}
         {event.classification_divergence && (
           <p>O cliente e a API classificaram este evento de forma diferente.</p>
         )}

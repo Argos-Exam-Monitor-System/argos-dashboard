@@ -189,8 +189,20 @@ describe('Condução de participantes ao vivo', () => {
       expect(within(region).getByText('1 pedido aguardando aprovação.')).toBeVisible()
       expect(within(region).getByText('Ingresso tardio')).toBeVisible()
       expect(within(region).getByText(/Conta Windows diferente/)).toBeVisible()
-      await userEvent.click(within(region).getByText('Situação inicial'))
-      expect(within(region).getByText('Programa sintético')).toBeVisible()
+      const dialog = within(region).getByRole<HTMLDialogElement>('dialog', { hidden: true })
+      dialog.showModal = () => {
+        dialog.open = true
+      }
+      dialog.close = () => {
+        dialog.open = false
+        dialog.dispatchEvent(new Event('close'))
+      }
+      await userEvent.click(within(region).getByRole('button', { name: 'Ver situação inicial' }))
+      const environment = within(region).getByRole('dialog', { name: 'Situação inicial' })
+      expect(within(environment).getByText('Programa sintético')).toBeVisible()
+      await userEvent.click(
+        within(environment).getByRole('button', { name: 'Fechar situação inicial' }),
+      )
       await userEvent.click(button)
       expect(await screen.findByText(notice)).toBeVisible()
       expect(await screen.findByText('Nenhum pedido aguardando aprovação.')).toBeVisible()

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import argosEye from '@/assets/argos-login-icon.svg'
+import { InterfaceIcon } from '@/components/atoms/InterfaceIcon'
 import type { Connection, InitialState } from '@/services/participations'
 
 const connectionLabels = {
@@ -22,13 +23,20 @@ function environmentRows(state: InitialState): [string, string[] | undefined][] 
     ['Extensões do VS Code', state.vscode_extensions?.map((item) => join(item.name, item.id))],
     [
       'Monitores',
-      state.monitors?.map((item) =>
-        join(
-          item.id,
-          item.width && item.height ? `${item.width} × ${item.height}` : undefined,
-          item.primary ? 'Principal' : undefined,
-        ),
-      ),
+      state.monitors?.map(({ id, width, height, primary }) => {
+        const dimensions =
+          width !== undefined && height !== undefined
+            ? `${width} × ${height}`
+            : join(
+                width === undefined ? undefined : `Largura ${width} px`,
+                height === undefined ? undefined : `Altura ${height} px`,
+              )
+        return join(
+          id,
+          dimensions,
+          primary === undefined ? undefined : primary ? 'Principal' : 'Secundário',
+        )
+      }),
     ],
     [
       'Rede',
@@ -70,6 +78,9 @@ export function ConnectionDetails({
   busy: boolean
 }) {
   const [confirming, setConfirming] = useState(false)
+  const [showEnvironment, setShowEnvironment] = useState(false)
+  const environmentDialog = useRef<HTMLDialogElement>(null)
+  const environmentHeading = useId()
   const authorizeButton = useRef<HTMLButtonElement>(null)
   const confirmButton = useRef<HTMLButtonElement>(null)
   const restoreFocus = useRef(false)
@@ -100,27 +111,73 @@ export function ConnectionDetails({
           <p className="t17-notice">Conta Windows diferente da matrícula do SUAP.</p>
         )}
         {connection.initial_state ? (
-          <details>
-            <summary>Situação inicial</summary>
-            <dl className="detail-list">
-              {environmentRows(connection.initial_state).map(([label, values]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>
-                    {values?.length
-                      ? values.join('; ')
-                      : values
-                        ? 'Nenhum informado'
-                        : 'Indisponível'}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </details>
+          <button
+            type="button"
+            className="t17-secondary initial-state-trigger"
+            aria-haspopup="dialog"
+            onClick={() => {
+              setShowEnvironment(true)
+              environmentDialog.current?.showModal()
+            }}
+          >
+            Ver situação inicial
+          </button>
         ) : (
           <p className="t17-muted">Situação inicial indisponível.</p>
         )}
       </div>
+      {connection.initial_state && (
+        <dialog
+          className="calendar-dialog initial-state-dialog"
+          ref={environmentDialog}
+          aria-labelledby={environmentHeading}
+          onClose={() => setShowEnvironment(false)}
+        >
+          <header>
+            <div>
+              <h3 id={environmentHeading}>Situação inicial</h3>
+              <p>{connection.computer.hostname}</p>
+            </div>
+            <button
+              type="button"
+              className="calendar-trigger"
+              aria-label="Fechar situação inicial"
+              onClick={() => environmentDialog.current?.close()}
+            >
+              <InterfaceIcon name="close" />
+            </button>
+          </header>
+          {showEnvironment && (
+            <div
+              className="initial-state-data"
+              role="region"
+              aria-label="Dados da situação inicial"
+              tabIndex={0}
+            >
+              <dl className="detail-list">
+                {environmentRows(connection.initial_state).map(([label, values]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>
+                      {values?.length ? (
+                        <ul>
+                          {values.map((value, index) => (
+                            <li key={index}>{value}</li>
+                          ))}
+                        </ul>
+                      ) : values ? (
+                        'Nenhum informado'
+                      ) : (
+                        'Indisponível'
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          )}
+        </dialog>
+      )}
       {awaiting && onAuthorize && (
         <div className="connection-authorization">
           {confirming ? (

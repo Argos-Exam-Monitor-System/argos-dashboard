@@ -9,6 +9,7 @@ import { PageHeading } from '@/components/molecules/PageHeading'
 import { ResourceError } from '@/components/molecules/ResourceError'
 import { SessionField } from '@/components/molecules/SessionField'
 import { SessionLink } from '@/components/molecules/SessionLink'
+import { TimeField } from '@/components/molecules/TimeField'
 import { LiveActivity } from '@/components/organisms/LiveActivity'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { env } from '@/config/env'
@@ -197,6 +198,7 @@ function LiveContent({
   const [code, setCode] = useState(() => demoCode ?? codes?.get(id))
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
+  const [deadlineError, setDeadlineError] = useState('')
   const [success, setSuccess] = useState('')
 
   useEffect(() => {
@@ -386,17 +388,26 @@ function LiveContent({
   function submitDeadline(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const now = Date.now()
-    const time = String(new FormData(event.currentTarget).get('deadline') ?? '')
+    const form = event.currentTarget
+    const time = String(new FormData(form).get('deadline') ?? '').trim()
     const next = deadlineFromLocalTime(time, now)
     const deadline = next.getTime()
     const start = Date.parse(assessment?.started_at ?? '')
-    if (!Number.isFinite(deadline) || deadline <= now) {
-      setFailure('Informe um horário-limite futuro.')
+    if (!time) {
+      setDeadlineError('Informe o horário-limite.')
+    } else if (!Number.isFinite(deadline)) {
+      setDeadlineError('Informe um horário válido no formato HH:mm.')
+    } else if (deadline <= now) {
+      setDeadlineError('Informe um horário-limite futuro.')
     } else if (Number.isFinite(start) && deadline > start + maxSessionDuration) {
-      setFailure('O horário-limite deve ser de até 4 horas após o início.')
+      setDeadlineError('O horário-limite deve ser de até 4 horas após o início.')
     } else {
+      setDeadlineError('')
       void act({ kind: 'deadline', deadline: next.toISOString() })
+      return
     }
+    const field = form.elements.namedItem('deadline')
+    if (field instanceof HTMLElement) field.focus()
   }
 
   const status = errorStatus(connection.error)
@@ -558,7 +569,10 @@ function LiveContent({
                   className="t17-secondary"
                   type="button"
                   disabled={controlsDisabled}
-                  onClick={() => setConfirmation('deadline')}
+                  onClick={() => {
+                    setDeadlineError('')
+                    setConfirmation('deadline')
+                  }}
                 >
                   Editar horário-limite
                 </button>
@@ -688,13 +702,13 @@ function LiveContent({
                 onCancel={cancelConfirmation}
               />
             ) : confirmation === 'deadline' ? (
-              <form onSubmit={submitDeadline}>
-                <SessionField name="deadline" label="Novo horário-limite">
+              <form noValidate onSubmit={submitDeadline}>
+                <SessionField name="deadline" label="Novo horário-limite" error={deadlineError}>
                   {(props) => (
-                    <input
+                    <TimeField
                       {...props}
                       required
-                      type="time"
+                      disabled={controlsDisabled}
                       defaultValue={localDeadlineTime(assessment.deadline)}
                     />
                   )}

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { entryCodeStore } from '@/features/auth/entryCodes'
 import userEvent from '@testing-library/user-event'
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
@@ -59,6 +59,7 @@ function renderRoom({
   codeError,
   status = assessment.status,
   subject,
+  initialConnections = [],
 }: {
   owner: boolean
   knownCode?: AccessCode
@@ -67,11 +68,12 @@ function renderRoom({
   codeError?: number
   status?: AssessmentSession['status']
   subject?: string
+  initialConnections?: Connection[]
 }) {
   const initialCodes = entryCodeStore(subject)
   if (knownCode) initialCodes.set(assessment.id, knownCode)
   let participantStatus = pendingSwap ? 'approved' : participation.status
-  let connections = pendingSwap ? [originalConnection, requestedConnection] : []
+  let connections = pendingSwap ? [originalConnection, requestedConnection] : initialConnections
   const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => {
     let data: unknown
     switch (config.url) {
@@ -197,6 +199,70 @@ describe('Sala de espera', () => {
         .filter(([config]) => config.method === 'post')
         .map(([config]) => config.url),
     ).toEqual(['/api/v1/participations/participacao-1/reject'])
+  })
+
+  it.each([
+    ['Aprovar', 'Aprovada', 'approve'],
+    ['Recusar', 'Recusada', 'reject'],
+  ])('permite %s após conferir uma situação inicial extensa', async (label, status, action) => {
+    const path = `C:\\Programas\\${'a'.repeat(300)}.exe`
+    const programs = Array.from({ length: 200 }, (_, index) => ({
+      name: `Programa ${index}`,
+      path,
+    }))
+    const adapter = renderRoom({
+      owner: true,
+      initialConnections: [
+        {
+          ...originalConnection,
+          windows_user_mismatch: true,
+          initial_state: {
+            programs,
+            browser_extensions: [{ browser: 'edge', name: 'Extensão fictícia', id: 'abc' }],
+            vscode_extensions: [],
+            monitors: [
+              { id: 'monitor-1', width: 1920, height: 1080, primary: true },
+              { id: 'monitor-2', height: 900, primary: false },
+            ],
+            network: { interfaces: [{ name: 'Ethernet', type: 'ethernet', connected: true }] },
+            proxy: { enabled: false },
+          },
+        },
+      ],
+    })
+    const user = userEvent.setup()
+    const trigger = await screen.findByRole('button', { name: 'Ver situação inicial' })
+    expect(screen.getByText('Conta Windows diferente da matrícula do SUAP.')).toBeVisible()
+    expect(screen.queryByText(/Programa 199/)).not.toBeInTheDocument()
+    const dialog = screen.getByRole<HTMLDialogElement>('dialog', { hidden: true })
+    dialog.showModal = () => {
+      dialog.open = true
+    }
+    dialog.close = () => {
+      dialog.open = false
+      dialog.dispatchEvent(new Event('close'))
+    }
+
+    await user.click(trigger)
+    expect(screen.getByRole('dialog', { name: 'Situação inicial' })).toBe(dialog)
+    const modal = within(dialog)
+    expect(modal.getByText(`Programa 199 · ${path}`)).toBeVisible()
+    expect(modal.getByText('edge · Extensão fictícia · abc')).toBeVisible()
+    expect(modal.getByText('monitor-1 · 1920 × 1080 · Principal')).toBeVisible()
+    expect(modal.getByText('monitor-2 · Altura 900 px · Secundário')).toBeVisible()
+    expect(modal.getByText('Ethernet · ethernet · Conectada')).toBeVisible()
+    expect(modal.getByText('Inativo')).toBeVisible()
+    expect(modal.getByText('Nenhum informado')).toBeVisible()
+    await user.click(modal.getByRole('button', { name: 'Fechar situação inicial' }))
+    expect(screen.queryByRole('dialog')).toBeNull()
+
+    await user.click(screen.getByRole('button', { name: `${label} Aluno de teste` }))
+    expect(await screen.findByText(status)).toBeVisible()
+    expect(
+      adapter.mock.calls
+        .filter(([config]) => config.method === 'post')
+        .map(([config]) => config.url),
+    ).toEqual([`/api/v1/participations/participacao-1/${action}`])
   })
 
   it('CT-016 · gera novo código somente após confirmar a invalidação', async () => {

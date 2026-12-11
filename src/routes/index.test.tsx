@@ -967,8 +967,16 @@ describe('T30 em modo API com transporte simulado', () => {
     const field = screen.getByLabelText('Novo horário-limite')
     const save = screen.getByRole('button', { name: 'Salvar horário' })
     const patches = () => calls.filter(({ method }) => method === 'patch')
-    expect(field).toHaveAttribute('type', 'time')
     expect(field).toHaveValue('11:24')
+
+    await user.clear(field)
+    await user.click(save)
+    expect(field).toHaveAccessibleDescription('Informe o horário-limite.')
+
+    await user.type(field, '11:75')
+    await user.click(save)
+    expect(field).toHaveAccessibleDescription('Informe um horário válido no formato HH:mm.')
+    expect(field).toHaveFocus()
 
     fireEvent.change(field, { target: { value: '10:29' } })
     await user.click(save)
