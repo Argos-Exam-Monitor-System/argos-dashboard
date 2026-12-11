@@ -426,7 +426,6 @@
 }
 .live-evidence-preview {
   display: grid;
-  gap: 6px;
   width: 100%;
   padding: 0;
   border: 0;
@@ -441,10 +440,6 @@
   display: block;
   width: 100%;
   border-radius: 4px;
-}
-.live-evidence-preview span {
-  font-size: 0.875rem;
-  text-decoration: underline;
 }
 .live-evidence p {
   margin: 0;
