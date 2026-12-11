@@ -345,8 +345,7 @@
   scroll-padding-block: 8px;
   padding: 8px;
 }
-.live-timeline:focus-visible,
-.live-detail:focus-visible {
+.live-timeline:focus-visible {
   outline: 2px solid var(--acento);
   outline-offset: 2px;
 }
@@ -420,10 +419,7 @@
 }
 .live-detail {
   min-inline-size: 0;
-  max-block-size: min(46rem, 82dvh);
-  overflow: auto;
   overflow-wrap: anywhere;
-  scroll-padding-block: 8px;
 }
 .live-detail header {
   display: flex;
@@ -438,6 +434,23 @@
   display: grid;
   gap: 12px;
   padding: 16px;
+  max-block-size: min(24rem, 45dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+}
+.live-detail-content:focus-visible {
+  outline: 2px solid var(--acento);
+  outline-offset: -3px;
+}
+.live-detail-footer {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-block-start: 1px solid var(--pergaminho);
+}
+.live-detail-footer p {
+  margin: 0;
 }
 .live-detail-content p,
 .live-detail-content dl,
