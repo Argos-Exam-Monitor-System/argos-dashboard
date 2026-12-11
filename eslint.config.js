@@ -7,7 +7,14 @@ import prettier from 'eslint-config-prettier'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage', '.stryker-tmp', 'reports/mutation']),
+  globalIgnores([
+    'dist',
+    'dist-e2e',
+    'e2e-results',
+    'coverage',
+    '.stryker-tmp',
+    'reports/mutation',
+  ]),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

@@ -29,3 +29,5 @@ coverage
 # Environment files
 .env
 .env.local
+/dist-e2e/
+/e2e-results/

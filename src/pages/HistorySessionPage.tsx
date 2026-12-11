@@ -9,10 +9,9 @@ import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { SessionReports } from '@/components/organisms/SessionReports'
 import { env } from '@/config/env'
 import { apiLiveSource, sessionUuid } from '@/features/live/api'
-import { makeMockServer } from '@/features/live/mock'
 import { LiveError, type LiveEvent, type ParticipantExit } from '@/features/live/model'
 import { reportError } from '@/services/reports'
-import { findMockSession } from '@/services/sessions'
+import { findMockSession, findMockSessionServer } from '@/services/sessions'
 import { useResource } from '@/services/useResource'
 import { useDashboardIdentity, useSessionAccess } from '@/services/useSessionAccess'
 import './LiveSessionPage.css'
@@ -29,22 +28,23 @@ function HistorySession({ id }: { id: string }) {
   const {
     teacher: { id: teacherId, name },
     coordinator,
+    roles,
   } = useDashboardIdentity()
+  const teacher = { id: teacherId, name }
+  const assessment = env.mockResources ? findMockSession(id, teacher, coordinator) : undefined
+  const server = assessment && findMockSessionServer(id, teacher, coordinator)
+  const mockOwner = assessment?.teacher.id === teacherId
   const source = useMemo(
-    () => (env.mockResources ? makeMockServer().source(['professor'], true) : apiLiveSource(id)),
-    [id],
+    () => (env.mockResources ? server?.source(roles, mockOwner) : apiLiveSource(id)),
+    [id, mockOwner, roles, server],
   )
   const load = useCallback(
     async (signal: AbortSignal) => {
-      if (env.mockResources) {
-        const assessment = findMockSession(id, { id: teacherId, name }, coordinator)
-        if (!assessment) throw new LiveError(404, 'Sessão não encontrada.')
-        return { ...(await source.load(signal)), session: assessment }
-      }
-      if (!sessionUuid.test(id)) throw new LiveError(404, 'Sessão não encontrada.')
+      if (!source || (!env.mockResources && !sessionUuid.test(id)))
+        throw new LiveError(404, 'Sessão não encontrada.')
       return source.load(signal)
     },
-    [id, teacherId, name, coordinator, source],
+    [id, source],
   )
   const resource = useResource(load)
   const snapshot = resource.status === 'ready' ? resource.data : undefined
@@ -67,6 +67,7 @@ function HistorySession({ id }: { id: string }) {
     const signal = lifetime.current?.signal
     if (
       !canReview ||
+      !source ||
       snapshot?.session.status !== 'finished' ||
       !signal ||
       signal.aborted ||
@@ -112,6 +113,7 @@ function HistorySession({ id }: { id: string }) {
           />
         )}
         {snapshot &&
+          source &&
           (snapshot.session.status === 'finished' ? (
             <>
               {failure && <p role="alert">{failure}</p>}

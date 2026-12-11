@@ -1,5 +1,6 @@
 ﻿import {
-  canConduct,
+  currentConnection,
+  demoSessionId,
   isAlert,
   LiveError,
   type Action,
@@ -9,8 +10,8 @@
   type LiveSource,
   type Snapshot,
 } from '@/features/live/model'
-import { demoSessionId } from '@/features/live/model'
-import type { AccessCode } from '@/services/sessions'
+import type { Participation } from '@/services/participations'
+import type { AccessCode, AssessmentSession } from '@/services/sessions'
 
 const names = [
   'Lucas Ferreira',
@@ -85,7 +86,7 @@ const voluntaryExit = {
   data: {},
 } as const
 
-function syntheticJpeg() {
+function syntheticJpeg(caption = 'Aplicativo de demonstração') {
   const canvas = document.createElement('canvas')
   canvas.width = 640
   canvas.height = 392
@@ -104,7 +105,7 @@ function syntheticJpeg() {
   ctx.fillStyle = '#3a2716'
   ctx.fillRect(274, 107, 341, 225)
   ctx.fillStyle = '#f7ebcb'
-  ctx.fillText('Aplicativo de demonstração', 294, 154)
+  ctx.fillText(caption, 294, 154)
   ctx.fillStyle = '#c2581c'
   ctx.fillRect(294, 178, 260, 12)
   ctx.fillStyle = '#3a2716'
@@ -117,33 +118,55 @@ function syntheticJpeg() {
   )
 }
 
-export function makeMockServer() {
-  const started = timestamp(-20 * 60_000)
-  let code: AccessCode = { code: 'DEMO24', generated_at: started }
-  let state: Snapshot = {
-    session: {
-      id: demoSessionId,
-      title: 'Prova 2 · Redes I',
-      class_group: 'INF-2A',
-      teacher: { id: 'professor-demo', name: 'Professor de demonstração' },
-      deadline: timestamp(72 * 60_000),
-      status: 'in_progress',
-      created_at: started,
-      started_at: started,
-      code_generated_at: code.generated_at,
-      blacklist_version: 1,
-      preset_id: 'preset-demo',
+export const exampleParticipant: Participation = {
+  id: 'participacao-demo',
+  participant: {
+    id: 'aluno-demo',
+    name: 'Ana Ribeiro',
+    registration: 'DEMO-001',
+  },
+  status: 'pending',
+  late_entry: false,
+  connections: [
+    {
+      id: 'conexao-demo',
+      computer: { id: 'maquina-demo', hostname: 'LAB-DEMO-07' },
+      status: 'online',
+      windows_user: 'aluno.demo',
+      windows_user_mismatch: false,
+      os: 'Windows 11',
+      initial_state: {
+        programs: [{ name: 'Editor de texto' }],
+        browser_extensions: [{ browser: 'chrome', id: 'extensao-demo', name: 'Assistente de IA' }],
+        monitors: [{ id: 'Monitor 1', primary: true }],
+      },
     },
+  ],
+}
+
+function demoSnapshot(session: AssessmentSession): Snapshot {
+  return {
+    session,
     participations: names.map((name, index) => ({
       id: `participacao-${index}`,
       participant: { id: `aluno-${index}`, name, registration: `DEMO-${index + 1}` },
-      status: index === 1 ? 'pending' : index === 5 || index === 6 ? 'ended' : 'approved',
+      status:
+        session.status === 'finished' || index === 5 || index === 6
+          ? 'ended'
+          : index === 1
+            ? 'pending'
+            : 'approved',
       late_entry: false,
       connections: [
         {
           id: `conexao-${index}`,
           computer: { id: `pc-${index}`, hostname: `LAB2-PC${String(index + 1).padStart(2, '0')}` },
-          status: index === 4 ? 'offline' : index === 5 || index === 6 ? 'closed' : 'online',
+          status:
+            session.status === 'finished' || index === 5 || index === 6
+              ? 'closed'
+              : index === 4
+                ? 'offline'
+                : 'online',
           windows_user: 'demo',
           windows_user_mismatch: false,
           os: 'Windows',
@@ -209,20 +232,183 @@ export function makeMockServer() {
       },
     ],
   }
-  let subscriber: { receive: (change: Change) => void; close: () => void } | undefined
+}
+
+type MockSession = {
+  session: AssessmentSession
+  code?: AccessCode
+  preview: boolean
+  update?: (session: AssessmentSession) => void
+}
+
+function newParticipation(session: AssessmentSession): Participation {
+  const connection = exampleParticipant.connections[0]
+  return {
+    ...exampleParticipant,
+    id: crypto.randomUUID(),
+    participant: { ...exampleParticipant.participant, id: crypto.randomUUID() },
+    connections: [
+      {
+        ...connection,
+        id: crypto.randomUUID(),
+        computer: { ...connection.computer, id: crypto.randomUUID() },
+        joined_at: session.created_at,
+      },
+    ],
+  }
+}
+
+function closeConnections(item: Participation) {
+  return item.connections.map((connection) => ({ ...connection, status: 'closed' as const }))
+}
+
+function defaultMockSession(): MockSession {
+  const started = timestamp(-20 * 60_000)
+  return {
+    preview: true,
+    code: { code: 'DEMO24', generated_at: started },
+    session: {
+      id: demoSessionId,
+      title: 'Prova 2 · Redes I',
+      class_group: 'INF-2A',
+      teacher: { id: 'professor-demo', name: 'Professor de demonstração' },
+      deadline: timestamp(72 * 60_000),
+      status: 'in_progress',
+      created_at: started,
+      started_at: started,
+      code_generated_at: started,
+      blacklist_version: 1,
+      preset_id: 'preset-demo',
+    },
+  }
+}
+
+export function makeMockServer(initial = defaultMockSession()) {
+  const { session, preview } = initial
+  let code = initial.code
+  let state: Snapshot = preview
+    ? demoSnapshot(session)
+    : { session, participations: [newParticipation(session)], events: [] }
+  const images = new Map<string, Blob>()
+  const subscribers = new Set<{ receive: (change: Change) => void; close: () => void }>()
   let unavailableUntil = 0
+
+  function publish(change: Change) {
+    for (const subscriber of subscribers) subscriber.receive(change)
+  }
 
   function saveEvent(event: LiveEvent) {
     state = { ...state, events: [...state.events.filter((item) => item.id !== event.id), event] }
-    subscriber?.receive({ type: 'event', event })
+    publish({ type: 'event', event })
+  }
+
+  function saveSession(session: AssessmentSession, kind: string, occurredAt: string) {
+    state = { ...state, session }
+    initial.update?.(session)
+    publish({ type: 'session', kind, occurredAt })
+    return session
+  }
+
+  function checkActive() {
+    if (state.session.status === 'finished') throw new LiveError(409, 'A sessão foi finalizada.')
+  }
+
+  function endSession() {
+    checkActive()
+    const ended_at = timestamp()
+    code = undefined
+    state = {
+      ...state,
+      participations: state.participations.map((item) => ({
+        ...item,
+        status: item.status === 'rejected' ? 'rejected' : 'ended',
+        connections: closeConnections(item),
+      })),
+    }
+    return saveSession(
+      { ...state.session, status: 'finished', ended_at, closure_type: 'teacher' },
+      'end',
+      ended_at,
+    )
+  }
+
+  function renewCode() {
+    checkActive()
+    code = { code: crypto.randomUUID().slice(0, 6).toUpperCase(), generated_at: timestamp() }
+    saveSession(
+      { ...state.session, code_generated_at: code.generated_at },
+      'code_changed',
+      code.generated_at,
+    )
+    return code
+  }
+
+  function access(roles: string[], isOwner: boolean) {
+    const mayConduct = isOwner && (roles.includes('professor') || roles.includes('coordenador'))
+    return {
+      checkRead() {
+        if (!mayConduct && !roles.includes('coordenador'))
+          throw new LiveError(403, 'Acesso negado.')
+      },
+      checkWrite() {
+        if (!mayConduct) throw new LiveError(403, 'Acesso negado.')
+      },
+    }
+  }
+
+  function room(roles: string[], isOwner: boolean) {
+    const { checkWrite } = access(roles, isOwner)
+    return {
+      load: source(roles, isOwner).load,
+      start() {
+        checkWrite()
+        if (state.session.status !== 'created' || Date.parse(state.session.deadline) <= Date.now())
+          throw new LiveError(409, 'A sessão não pode mais ser iniciada.')
+        const started_at = timestamp()
+        return saveSession(
+          { ...state.session, status: 'in_progress', started_at },
+          'started',
+          started_at,
+        )
+      },
+      end() {
+        checkWrite()
+        return endSession()
+      },
+      code() {
+        checkWrite()
+        return renewCode()
+      },
+      decide(id: string, decision: 'approve' | 'reject') {
+        checkWrite()
+        checkActive()
+        const item = state.participations.find((participation) => participation.id === id)
+        if (!item || item.status !== 'pending')
+          throw new LiveError(409, 'O pedido não está mais pendente.')
+        const approved = decision === 'approve'
+        const updated: Participation = {
+          ...item,
+          status: approved ? 'approved' : 'rejected',
+          late_entry: approved && state.session.status === 'in_progress',
+          connections: approved ? item.connections : closeConnections(item),
+        }
+        state = {
+          ...state,
+          participations: state.participations.map((entry) => (entry.id === id ? updated : entry)),
+        }
+        publish({
+          type: 'participant',
+          kind: updated.status,
+          participationId: id,
+          connectionId: item.connections[0]?.id,
+          occurredAt: timestamp(),
+        })
+      },
+    }
   }
 
   function source(roles: string[], isOwner: boolean): LiveSource {
-    function checkRead() {
-      if (!roles.includes('coordenador') && !canConduct(roles, isOwner)) {
-        throw new LiveError(403, 'Acesso negado.')
-      }
-    }
+    const { checkRead, checkWrite } = access(roles, isOwner)
     return {
       async load(signal) {
         signal.throwIfAborted()
@@ -236,46 +422,38 @@ export function makeMockServer() {
           if (Date.now() < unavailableUntil)
             return reject(new LiveError(503, 'Stream indisponível.'))
           function close() {
-            if (subscriber?.receive === receive) subscriber = undefined
+            subscribers.delete(subscriber)
             signal.removeEventListener('abort', close)
             resolve()
           }
-          subscriber = { receive, close }
+          const subscriber = { receive, close }
+          subscribers.add(subscriber)
           signal.addEventListener('abort', close, { once: true })
           opened()
         })
       },
       async action(action: Action, signal) {
         signal.throwIfAborted()
-        if (!canConduct(roles, isOwner)) throw new LiveError(403, 'Acesso negado.')
+        checkWrite()
         if (action.kind === 'review') {
           const event = state.events.find((item) => item.id === action.eventId)
           if (!event || !isAlert(event)) throw new LiveError(422, 'O evento não é um alerta.')
           if (event.reviewed_at) return event
-          const reviewed = { ...event, reviewed_at: timestamp(), reviewed_by: 'professor-demo' }
+          const reviewed = { ...event, reviewed_at: timestamp(), reviewed_by: session.teacher.id }
           saveEvent(reviewed)
           return reviewed
         }
-        if (state.session.status === 'finished')
-          throw new LiveError(409, 'A sessão foi finalizada.')
-        const session = { ...state.session }
-        if (action.kind === 'deadline') session.deadline = action.deadline
-        if (action.kind === 'code') {
-          code = { code: crypto.randomUUID().slice(0, 6).toUpperCase(), generated_at: timestamp() }
-          session.code_generated_at = code.generated_at
+        if (action.kind === 'code') return renewCode()
+        if (action.kind === 'end') return endSession()
+        if (action.kind === 'deadline') {
+          checkActive()
+          return saveSession(
+            { ...state.session, deadline: action.deadline },
+            'deadline',
+            timestamp(),
+          )
         }
-        if (action.kind === 'end') {
-          session.status = 'finished'
-          session.ended_at = timestamp()
-          session.closure_type = 'teacher'
-        }
-        state = { ...state, session }
-        subscriber?.receive({
-          type: 'session',
-          kind: action.kind === 'code' ? 'code_changed' : action.kind,
-          occurredAt: action.kind === 'code' ? code.generated_at : timestamp(),
-        })
-        return action.kind === 'code' ? code : session
+        throw new LiveError(409, 'A ação não está disponível.')
       },
       async evidence(id, signal) {
         signal.throwIfAborted()
@@ -284,22 +462,60 @@ export function makeMockServer() {
         if (evidence?.status !== 'received' && evidence?.status !== 'received_late') {
           throw new LiveError(409, 'O print está indisponível.')
         }
-        return syntheticJpeg()
+        return images.get(id) ?? syntheticJpeg()
       },
     }
   }
 
+  async function alertForApprovedParticipant() {
+    if (state.session.status !== 'in_progress') return
+    const participant = state.participations.find(
+      (item) => item.status === 'approved' && currentConnection(item)?.status === 'online',
+    )
+    const connection = participant && currentConnection(participant)
+    if (!participant || !connection) return
+    const image = await syntheticJpeg('Alteração do relógio')
+    const digest = await crypto.subtle.digest('SHA-256', await image.arrayBuffer())
+    if (state.session.status !== 'in_progress') return
+    const sha256 = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, '0'),
+    ).join('')
+    const event = makeEvent(0, {
+      type: 'clock_changed',
+      origin: 'client',
+      classification: 'alert',
+      data: { kind: 'clock', shift_seconds: 300 },
+    })
+    const evidence = { id: crypto.randomUUID(), status: 'received' as const, sha256 }
+    images.set(evidence.id, image)
+    saveEvent({
+      ...event,
+      participation_id: participant.id,
+      connection_id: connection.id,
+      evidence,
+    })
+  }
+
   return {
     source,
+    room,
+    preview,
     code: () => code,
-    alert: () => saveEvent(processAlert(0, 'received')),
+    alert() {
+      if (preview && state.session.status === 'in_progress') {
+        saveEvent(processAlert(0, 'received'))
+      } else {
+        return alertForApprovedParticipant()
+      }
+    },
     disconnect() {
       unavailableUntil = Date.now() + 2500
-      subscriber?.close()
+      for (const subscriber of subscribers) subscriber.close()
       // A lacuna de um participante é persistida enquanto o dashboard está sem SSE.
       saveEvent(sequenceGap(31, 32))
     },
     advanceParticipant() {
+      if (state.session.status !== 'in_progress') return
       const item = state.participations[0]
       const connection = item.connections[0]
       const kind =
@@ -335,7 +551,7 @@ export function makeMockServer() {
       state = { ...state, participations: [updated, ...state.participations.slice(1)] }
       if (kind === 'left')
         saveEvent({ ...makeEvent(0, voluntaryExit), connection_id: connection.id })
-      subscriber?.receive({
+      publish({
         type: 'participant',
         kind,
         participationId: item.id,

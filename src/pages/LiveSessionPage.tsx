@@ -12,12 +12,9 @@ import { SessionLink } from '@/components/molecules/SessionLink'
 import { LiveActivity } from '@/components/organisms/LiveActivity'
 import { ParticipationList } from '@/components/organisms/ParticipationList'
 import { env } from '@/config/env'
-import { useSessionClaims } from '@/features/auth/session'
 import { apiLiveSource, sessionUuid } from '@/features/live/api'
-import { makeMockServer } from '@/features/live/mock'
 import {
   actionError,
-  canConduct,
   currentConnection,
   demoSessionId,
   errorStatus,
@@ -34,8 +31,8 @@ import { authorizeConnection, pendingSwitch, switchErrors } from '@/services/par
 import {
   deadlineFromLocalTime,
   findMockSession,
+  findMockSessionServer,
   type AccessCode,
-  type AssessmentSession,
 } from '@/services/sessions'
 import { useDashboardIdentity, useSessionAccess } from '@/services/useSessionAccess'
 import './LiveSessionPage.css'
@@ -55,7 +52,7 @@ const successes = {
   end: 'Sessão encerrada.',
   authorize: 'Troca de computador autorizada.',
 }
-const roleNone: string[] = []
+const coordinatorRole = ['coordenador']
 type LiveAction = Action | { kind: 'authorize'; participationId: string; connectionId: string }
 
 function localDeadlineTime(deadline: string) {
@@ -65,14 +62,11 @@ function localDeadlineTime(deadline: string) {
 
 export function LiveSessionPage() {
   const { id } = useParams()
-  const roles = useSessionClaims()?.realm_access?.roles ?? roleNone
-  const { teacher, coordinator } = useDashboardIdentity()
+  const { teacher, coordinator, roles } = useDashboardIdentity()
   const mock = env.mockResources
-  const preview = mock && id ? findMockSession(id, teacher, coordinator) : undefined
-  if (
-    !id ||
-    (mock ? id !== demoSessionId && preview?.status !== 'in_progress' : !sessionUuid.test(id))
-  ) {
+  const assessment = mock && id ? findMockSession(id, teacher, coordinator) : undefined
+  const server = assessment && findMockSessionServer(assessment.id, teacher, coordinator)
+  if (!id || (mock ? !assessment || assessment.status === 'created' : !sessionUuid.test(id))) {
     return (
       <>
         <PageHeading title="Sessão ao vivo" />
@@ -83,52 +77,46 @@ export function LiveSessionPage() {
       </>
     )
   }
-  return <LiveSession key={id} id={id} roles={roles} mock={mock} preview={preview} />
+  return (
+    <LiveSession
+      key={id}
+      id={id}
+      roles={roles}
+      server={server}
+      owns={assessment?.teacher.id === teacher.id}
+    />
+  )
 }
 
 function LiveSession({
   id,
   roles,
-  mock,
-  preview,
+  server,
+  owns,
 }: {
   id: string
   roles: string[]
-  mock: boolean
-  preview?: AssessmentSession
+  server?: ReturnType<typeof findMockSessionServer>
+  owns: boolean
 }) {
-  const [server] = useState(() => (mock ? makeMockServer() : undefined))
   const [demoRole, setDemoRole] = useState('authenticated')
-  const coordinator = roles.includes('coordenador') || demoRole === 'coordinator'
-  const owner = demoRole !== 'other' && id === demoSessionId
-  const source = useMemo(() => {
-    if (!server) return apiLiveSource(id)
-    const fixture = server.source(coordinator ? ['coordenador'] : ['professor'], owner)
-    if (!preview || id === demoSessionId) return fixture
-    return {
-      ...fixture,
-      async load(signal: AbortSignal) {
-        const data = await fixture.load(signal)
-        return {
-          ...data,
-          session: {
-            ...data.session,
-            id,
-            title: preview.title,
-            class_group: preview.class_group,
-            teacher: preview.teacher,
-          },
-        }
-      },
-    }
-  }, [server, coordinator, owner, id, preview])
+  const preview = id === demoSessionId
+  const mockRoles = preview && demoRole === 'coordinator' ? coordinatorRole : roles
+  const owner = owns && (!preview || demoRole === 'authenticated')
+  const source = useMemo(
+    () => (server ? server.source(mockRoles, owner) : apiLiveSource(id)),
+    [server, mockRoles, owner, id],
+  )
+  const mockConductor = server
+    ? owner && (mockRoles.includes('professor') || mockRoles.includes('coordenador'))
+    : undefined
 
   return (
     <>
       {server && (
         <aside className="container live-demo" aria-label="Controles da demonstração">
           <strong>Demonstração com dados sintéticos</strong>
-          {!roles.includes('coordenador') && (
+          {preview && !roles.includes('coordenador') && (
             <label>
               Visualizar como{' '}
               <select value={demoRole} onChange={(event) => setDemoRole(event.target.value)}>
@@ -138,22 +126,26 @@ function LiveSession({
               </select>
             </label>
           )}
-          <button type="button" className="t17-secondary" onClick={server.alert}>
+          <button type="button" className="t17-secondary" onClick={() => void server.alert()}>
             Gerar alerta
           </button>
-          <button type="button" className="t17-secondary" onClick={server.disconnect}>
-            Simular queda do stream
-          </button>
-          <button type="button" className="t17-secondary" onClick={server.advanceParticipant}>
-            Alterar estado de Lucas
-          </button>
+          {server.preview && (
+            <>
+              <button type="button" className="t17-secondary" onClick={server.disconnect}>
+                Simular queda do stream
+              </button>
+              <button type="button" className="t17-secondary" onClick={server.advanceParticipant}>
+                Alterar estado de Lucas
+              </button>
+            </>
+          )}
         </aside>
       )}
       <LiveContent
         key={demoRole}
         id={id}
         source={source}
-        mockConductor={mock ? canConduct(coordinator ? ['coordenador'] : roles, owner) : undefined}
+        mockConductor={mockConductor}
         demoCode={server?.code()}
       />
     </>

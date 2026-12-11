@@ -10,3 +10,5 @@ docs
 *.log
 .env
 .env.*
+/dist-e2e/
+/e2e-results/
