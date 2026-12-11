@@ -1,0 +1,78 @@
+{
+  "date": "2026-12-11",
+  "frontend": "API real",
+  "client": "protocol_probe / Agent Rust nativo, entradas sintéticas",
+  "base_revisions": {
+    "dashboard": "b66fa07c368379b77c48dad4e37e05c7157ddb24",
+    "backend": "9beb197cf0fda49a389cedb01a25afeff03a0359"
+  },
+  "checks": [
+    {
+      "test": "servicos-reais-isolados",
+      "status": "PASS",
+      "database": "argos_ui_86ccecf9d3",
+      "vhost": "argos_ui_86ccecf9d3",
+      "api": "http://127.0.0.1:8080",
+      "dashboard": "http://localhost:5173"
+    },
+    {
+      "test": "login-real-pkce-professor-e-client",
+      "status": "PASS",
+      "authentication_bypass": false
+    },
+    {
+      "test": "criar-iniciar-e-abrir-ao-vivo-pela-dashboard-api",
+      "status": "PASS",
+      "session_id": "e20d8063-47ca-4e66-ba09-acfeee79b279"
+    },
+    {
+      "test": "ingresso-tardio-por-sse-sem-coleta-antes-da-aprovacao",
+      "status": "PASS",
+      "desktop": true,
+      "mobile_390": true
+    },
+    {
+      "test": "aprovacao-ui-libera-nucleo-rust-evento-assinado-broker-api-e-sse",
+      "status": "PASS"
+    },
+    {
+      "test": "reinicio-do-client-mesmo-computador-sem-nova-aprovacao",
+      "status": "PASS"
+    },
+    {
+      "test": "permissoes-reais-coordenador-consulta-outro-professor-403",
+      "status": "PASS"
+    },
+    {
+      "test": "retirada-ui-cancela-confirma-rust-para-fila-bloqueada-heartbeat-sem-credenciais",
+      "status": "PASS"
+    },
+    {
+      "test": "novo-ingresso-mesma-participacao-recusa-novo-pedido-aprovacao-e-coleta",
+      "status": "PASS"
+    },
+    {
+      "test": "troca-computador-ui-autoriza-novo-client-revoga-antigo",
+      "status": "PASS"
+    },
+    {
+      "test": "retirada-encerra-conexao-ativa-e-troca-pendente-todos-clients-bloqueados",
+      "status": "PASS"
+    },
+    {
+      "test": "retirada-persiste-apos-recarga-eventos-e-auditoria-identificam-professor",
+      "status": "PASS"
+    },
+    {
+      "test": "sessao-finalizada-sem-retirada-adicional-historico-preservado",
+      "status": "PASS"
+    },
+    {
+      "test": "concluido",
+      "status": "PASS",
+      "checks": 13,
+      "review_url": "http://localhost:5173/sessoes/e20d8063-47ca-4e66-ba09-acfeee79b279/historico"
+    }
+  ],
+  "secret_scan": "PASS: valores secretos do ambiente e padrões JWT ausentes dos artefatos"
+}

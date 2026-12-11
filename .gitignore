@@ -29,3 +29,6 @@ coverage
 # Environment files
 .env
 .env.local
+
+# Ensaios Python de integração
+__pycache__/

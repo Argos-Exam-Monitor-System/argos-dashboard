@@ -21,6 +21,7 @@ const eventLabels = new Map<string, string>([
   ['client_tampering_detected', 'Indício de adulteração do cliente'],
   ['participant_disconnected', 'Participante desconectado'],
   ['participant_reconnected', 'Participante reconectado'],
+  ['participant_removed', 'Aluno retirado pelo professor'],
   ['participant_left', 'Saída voluntária'],
   ['simultaneous_connection', 'Conexão simultânea'],
   ['windows_user_mismatch', 'Conta Windows divergente'],

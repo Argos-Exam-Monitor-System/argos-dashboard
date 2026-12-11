@@ -258,6 +258,49 @@ export function makeMockServer() {
         }
         if (state.session.status === 'finished')
           throw new LiveError(409, 'A sessão foi finalizada.')
+        if (action.kind === 'approve' || action.kind === 'reject' || action.kind === 'remove') {
+          const item = state.participations.find(({ id }) => id === action.participationId)
+          if (!item) throw new LiveError(404, 'O pedido não está mais disponível.')
+          const removing = action.kind === 'remove'
+          if (item.status !== (removing ? 'approved' : 'pending'))
+            throw new LiveError(409, 'O estado da participação mudou.')
+          const updated = {
+            ...item,
+            status: removing
+              ? ('ended' as const)
+              : action.kind === 'approve'
+                ? ('approved' as const)
+                : ('rejected' as const),
+            connections: removing
+              ? item.connections.map((connection) => ({ ...connection, status: 'closed' as const }))
+              : item.connections,
+          }
+          state = {
+            ...state,
+            participations: state.participations.map((entry) =>
+              entry.id === item.id ? updated : entry,
+            ),
+          }
+          subscriber?.receive({
+            type: 'participant',
+            kind: removing ? 'removed' : updated.status,
+            participationId: item.id,
+            connectionId: item.connections[0]?.id,
+            occurredAt: timestamp(),
+          })
+          if (removing)
+            saveEvent({
+              ...makeEvent(0, {
+                type: 'participant_removed',
+                origin: 'server',
+                classification: 'record',
+                data: { removed_by: 'professor-demo' },
+              }),
+              participation_id: item.id,
+              connection_id: item.connections[0].id,
+            })
+          return updated
+        }
         const session = { ...state.session }
         if (action.kind === 'deadline') session.deadline = action.deadline
         if (action.kind === 'code') {

@@ -1,5 +1,26 @@
 import { http } from '@/services/http/cliente'
 
+export async function decideParticipation(
+  participationId: string,
+  decision: 'approve' | 'reject' | 'remove',
+  signal?: AbortSignal,
+) {
+  const endpoint = `/api/v1/participations/${encodeURIComponent(participationId)}/${decision}`
+  return (await http.post<Participation>(endpoint, undefined, { signal })).data
+}
+
+export const decisionErrors: Record<number, string> = {
+  403: 'Você não tem autorização para decidir este pedido.',
+  404: 'O pedido de ingresso não está mais disponível. Os dados foram atualizados.',
+  409: 'O estado do pedido mudou. Confira os dados atualizados antes de tentar novamente.',
+}
+
+export const removalErrors: Record<number, string> = {
+  403: 'Você não tem autorização para retirar este aluno.',
+  404: 'A participação não está mais disponível. Os dados foram atualizados.',
+  409: 'O estado da participação mudou. Confira os dados atualizados antes de retirar o aluno.',
+}
+
 export async function authorizeConnection(
   participationId: string,
   connectionId: string,
