@@ -113,6 +113,31 @@ describe('Sessão ao vivo', () => {
     }
   })
 
+  it('distingue retirada de saída voluntária após recarga e novo ingresso', async () => {
+    const source = makeMockServer().source(['professor'], true)
+    const signal = new AbortController().signal
+    const initial = await source.load(signal)
+    const participant = initial.participations[0]
+    await source.action({ kind: 'remove', participationId: participant.id }, signal)
+    const fresh = await source.load(signal)
+    const removed = fresh.participations.find(({ id }) => id === participant.id)!
+    expect(removed.connections.every(({ status }) => status === 'closed')).toBe(true)
+    expect(participantState(removed, fresh.session.status, fresh.events, new Map())).toBe(
+      'Retirado',
+    )
+    expect(
+      participantState(
+        { ...removed, status: 'pending' },
+        fresh.session.status,
+        fresh.events,
+        new Map(),
+      ),
+    ).toBe('Aguardando')
+    await expect(
+      source.action({ kind: 'remove', participationId: participant.id }, signal),
+    ).rejects.toMatchObject({ status: 409 })
+    expect(fresh.events.filter(({ type }) => type === 'participant_removed')).toHaveLength(1)
+  })
   it('calcula dois minutos de pendência sem mudar o estado da API', async () => {
     const data = await makeMockServer()
       .source(['professor'], true)

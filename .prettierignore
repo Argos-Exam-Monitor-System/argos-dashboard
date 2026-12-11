@@ -6,3 +6,5 @@ coverage
 package-lock.json
 *.min.js
 /docs/ARGOS · Dashboard v2.html
+/dist-e2e/
+/e2e-results/

@@ -1,0 +1,11 @@
+export const dashboardHost = '127.0.0.1'
+export const dashboardPort = 41753
+export const dashboardOrigin = `http://${dashboardHost}:${dashboardPort}`
+export const keycloakPort = 41853
+export const keycloakOrigin = `http://${dashboardHost}:${keycloakPort}`
+export const realm = 'argos-e2e'
+export const clientId = 'argos-dashboard'
+export const issuer = `${keycloakOrigin}/realms/${realm}`
+export const authPath = `/realms/${realm}/protocol/openid-connect/auth`
+export const tokenPath = `/realms/${realm}/protocol/openid-connect/token`
+export const logoutPath = `/realms/${realm}/protocol/openid-connect/logout`

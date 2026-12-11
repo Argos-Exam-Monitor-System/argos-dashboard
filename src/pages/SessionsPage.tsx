@@ -21,9 +21,7 @@ export function SessionsPage() {
 
   async function create(request: SessionCreateRequest) {
     const created = await sessions.create(request)
-    if (!env.mockResources) {
-      codes?.set(created.id, { code: created.code, generated_at: created.code_generated_at })
-    }
+    codes?.set(created.id, { code: created.code, generated_at: created.code_generated_at })
     return created
   }
   return (
@@ -36,7 +34,7 @@ export function SessionsPage() {
       </PageHeading>
       <div className="container sessions-content">
         <div className="session-groups">
-          <SessionList sessions={sessions} showWaitingRoom={!env.mockResources} />
+          <SessionList sessions={sessions} showWaitingRoom />
         </div>
         <NewSessionForm create={create} />
         {env.mockResources && (

@@ -5,7 +5,7 @@ O professor escolhe o preset que compõe a blacklist da sessão junto com os sin
 pedidos de ingresso, conduz a sessão e acompanha participantes, registros e alertas ao vivo.
 Sessões finalizadas têm histórico com alertas e evidências. Em **Relatórios**, é possível solicitar
 PDFs gerais ou individuais, acompanhar
-a geração e baixar o resultado no modo integrado. A área **Coordenação** reúne a consulta
+a geração e baixar o resultado. A área **Coordenação** reúne a consulta
 institucional de sessões e a trilha de auditoria.
 
 Os alertas e as evidências subsidiam a análise humana. A decisão sobre uma ocorrência cabe ao
@@ -124,10 +124,10 @@ sessões e presets de demonstração em memória, associados à identidade auten
 participantes, alertas e evidências simuladas. Abra **Sessões** ou acesse `/sessoes/espera` e
 `/sessoes/ao-vivo` após o login. Recarregar a página reinicia os dados em memória.
 
-O modo funciona com Vite e Keycloak, incluindo o banco do Keycloak. A Sala de espera de demonstração
-exibe pedidos fictícios, com as decisões reservadas às sessões reais. No Ao vivo, a prévia tem regras
-próprias para os controles do coordenador. Relatórios simulam os estados de geração, com o download
-indisponível. Use o modo integrado para verificar permissões da API, persistência, ingresso real,
+O modo funciona com Vite e Keycloak, incluindo o banco do Keycloak. Sessões criadas em modo demonstração recebem um pedido fictício que pode ser conferido e aprovado.
+A mesma sessão pode ser iniciada, acompanhada ao vivo, finalizada e consultada no Histórico.
+O Ao vivo permite gerar um alerta sintético. Relatórios simulam a geração e permitem baixar PDFs
+de demonstração quando o pedido fica pronto. Use o modo integrado para verificar permissões da API, persistência, ingresso real,
 transmissão SSE e geração de PDFs.
 
 ### Modo integrado (API)
@@ -197,11 +197,41 @@ login no Keycloak. Repita com `coordenador` para abrir **Coordenação** e com `
 de acesso. No modo API, use uma sessão de teste e compare a consulta e as ações do dono com as da
 consulta institucional. [Plano de Testes do ARGOS][testes]
 
+### Playwright no Windows e no GitHub Actions
+
+Com Node.js 24 e Docker Desktop em modo de contêineres Linux, execute os comandos na raiz do
+repositório pelo PowerShell.
+
+```powershell
+npm.cmd ci
+npx.cmd playwright install chromium
+npx.cmd playwright test
+npx.cmd playwright test --repeat-each=3 --retries=0
+```
+
+O Playwright compila a demonstração em `dist-e2e/`, serve o preview em
+`http://127.0.0.1:41753` e provisiona um Keycloak temporário em `http://127.0.0.1:41853`.
+Mantenha essas portas livres. A primeira execução pode baixar a imagem do Keycloak.
+A suíte faz o login com contas fictícias e gerencia o contêiner até o final da execução.
+Os serviços de negócio são simulados.
+
+Abra `e2e-results/publication/index.html` no navegador para consultar os resultados.
+Se uma etapa da jornada autenticada falhar, o HTML pode incluir uma captura de tela e um
+trace verificado. Abra o ZIP com `npx.cmd playwright show-trace <caminho-do-trace>`.
+Para conferir o conjunto de arquivos pronto para publicação, execute
+`node e2e/check-publication.ts`.
+
+O job `quality` do **Dashboard CI** instala o Chromium com
+`npx playwright install --with-deps chromium` e executa a mesma suíte após a cobertura
+Vitest. Falhas no Playwright reprovam o job. O artefato `dashboard-playwright` fica
+disponível por sete dias em **Actions → execução → Artifacts**.
+[SPEC 017](docs/specs/017-playwright-no-fluxo-professor.md)
+
 ## CI/CD, Docker e produção
 
 | Workflow                                                       | Gatilho                                                                      | O que executa                                                                                                                                                                     |
 | -------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Dashboard CI](.github/workflows/ci.yml)                       | Push em `main` ou `develop` e pull request com destino a uma dessas branches | Instala com `npm ci`, verifica build, lint, formatação e testes com cobertura no Node.js 24.                                                                                      |
+| [Dashboard CI](.github/workflows/ci.yml)                       | Push em `main` ou `develop` e pull request com destino a uma dessas branches | Instala com `npm ci`, verifica build, lint, formatação, Vitest com cobertura e a jornada E2E no Node.js 24.                                                                       |
 | [Docker](.github/workflows/docker.yml)                         | Push em `main` ou `develop` e pull request                                   | Confere a construção da imagem com uma URL de Keycloak de exemplo.                                                                                                                |
 | [Dashboard Mutation](.github/workflows/dashboard-mutation.yml) | Disparo manual                                                               | Instala com `npm ci` e executa a campanha de mutação no Node.js 24.                                                                                                               |
 | [Deploy](.github/workflows/deploy.yml)                         | Publicação de release                                                        | Chama o workflow reutilizável do `argos-infra`. O fluxo de produção exige uma release `vX.Y.Z` com tag em `main`, aprovação no ambiente `production` e validação após publicação. |

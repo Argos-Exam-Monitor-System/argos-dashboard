@@ -13,7 +13,7 @@ import {
   type LiveSource,
 } from '@/features/live/model'
 import { http } from '@/services/http/cliente'
-import type { Participation } from '@/services/participations'
+import { decideParticipation, type Participation } from '@/services/participations'
 import { sessionsEndpoint, type AccessCode, type AssessmentSession } from '@/services/sessions'
 
 export const sessionUuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
@@ -46,7 +46,15 @@ function readChange(message: EventSourceMessage, sessionId: string): Change | un
     if (
       message.event === 'participante' &&
       typeof data?.participation_id === 'string' &&
-      ['requested', 'approved', 'rejected', 'connected', 'disconnected', 'left'].includes(data.kind)
+      [
+        'requested',
+        'approved',
+        'rejected',
+        'connected',
+        'disconnected',
+        'left',
+        'removed',
+      ].includes(data.kind)
     ) {
       return {
         type: 'participant',
@@ -151,6 +159,8 @@ export function apiLiveSource(id: string): LiveSource {
     },
     async action(action, signal) {
       await token(signal)
+      if (action.kind === 'approve' || action.kind === 'reject' || action.kind === 'remove')
+        return decideParticipation(action.participationId, action.kind, signal)
       if (action.kind === 'review')
         return (
           await http.post<LiveEvent>(

@@ -38,6 +38,7 @@ export interface Snapshot {
 export interface ParticipantExit {
   connectionId: string
   occurredAt: string
+  kind?: 'left' | 'removed'
 }
 
 export type Change =
@@ -53,13 +54,17 @@ export type Change =
 
 export type Action =
   | { kind: 'review'; eventId: string }
+  | { kind: 'approve' | 'reject' | 'remove'; participationId: string }
   | { kind: 'deadline'; deadline: string }
   | { kind: 'code' | 'end' }
 
 export interface LiveSource {
   load(signal: AbortSignal): Promise<Snapshot>
   stream(signal: AbortSignal, opened: () => void, receive: (change: Change) => void): Promise<void>
-  action(action: Action, signal: AbortSignal): Promise<AccessCode | AssessmentSession | LiveEvent>
+  action(
+    action: Action,
+    signal: AbortSignal,
+  ): Promise<AccessCode | AssessmentSession | LiveEvent | Participation>
   evidence(id: string, signal: AbortSignal): Promise<Blob>
 }
 
@@ -148,16 +153,17 @@ export function participantState(
         Date.parse(latest.joined_at) <= Date.parse(occurredAt) &&
         item.connections.some(({ id }) => id === connectionId))
     const exit = exits.get(item.id)
-    if (
-      (exit && matchesExit(exit.connectionId, exit.occurredAt)) ||
-      events.some(
+    if (exit && matchesExit(exit.connectionId, exit.occurredAt))
+      return exit.kind === 'removed' ? 'Retirado' : 'Saiu'
+    const ending = events
+      .filter(
         (event) =>
-          event.type === 'participant_left' &&
+          ['participant_left', 'participant_removed'].includes(event.type) &&
           event.participation_id === item.id &&
           matchesExit(event.connection_id, event.occurred_at),
       )
-    )
-      return 'Saiu'
+      .sort((a, b) => Date.parse(b.occurred_at) - Date.parse(a.occurred_at))[0]
+    if (ending) return ending.type === 'participant_removed' ? 'Retirado' : 'Saiu'
   }
   if (status === 'finished' || item.status === 'ended') return 'Encerrada'
   if (item.status === 'pending' || status === 'created') return 'Aguardando'

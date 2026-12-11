@@ -931,6 +931,10 @@ describe('T30 em modo API com transporte simulado', () => {
     await user.click(screen.getByRole('button', { name: /Iniciar sessão/ }))
     await user.click(await screen.findByRole('link', { name: 'Acompanhar ao vivo' }))
     const changeCode = await screen.findByRole('button', { name: 'Trocar código' })
+    expect(
+      screen.queryByRole('complementary', { name: 'Controles da demonstração' }),
+    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Gerar alerta' })).not.toBeInTheDocument()
     expect(screen.getByText('NOV123')).toBeVisible()
     await waitFor(() => expect(changeCode).toBeEnabled())
     await user.click(changeCode)

@@ -5,19 +5,31 @@ import path from 'path'
 
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
-  server: {
-    proxy: {
-      '/api/v1': {
-        target: loadEnv(mode, process.cwd()).VITE_API_BASE_URL || 'http://127.0.0.1:8080',
-        changeOrigin: true,
-      },
-    },
-  },
+  envDir: mode === 'e2e' ? false : undefined,
+  build: mode === 'e2e' ? { outDir: 'dist-e2e' } : undefined,
+  server:
+    mode === 'e2e'
+      ? {}
+      : {
+          proxy: {
+            '/api/v1': {
+              target: loadEnv(mode, process.cwd()).VITE_API_BASE_URL || 'http://127.0.0.1:8080',
+              changeOrigin: true,
+            },
+          },
+        },
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, 'src') },
   },
   test: {
-    exclude: [...configDefaults.exclude, '.stryker-tmp/**', 'reports/mutation/**'],
+    exclude: [
+      ...configDefaults.exclude,
+      '.stryker-tmp/**',
+      'reports/mutation/**',
+      'e2e/**',
+      'e2e-results/**',
+      'dist-e2e/**',
+    ],
     environment: 'jsdom',
     globals: true,
     setupFiles: './src/test/setup.ts',

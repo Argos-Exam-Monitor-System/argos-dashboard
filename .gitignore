@@ -29,3 +29,10 @@ coverage
 # Environment files
 .env
 .env.local
+
+# Playwright E2E
+/dist-e2e/
+/e2e-results/
+
+# Ensaios Python de integração
+__pycache__/

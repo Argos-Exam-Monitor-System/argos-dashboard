@@ -34,3 +34,32 @@ jobs:
           name: vitest-coverage
           path: coverage/
           if-no-files-found: error
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Executar Playwright em modo mock
+        id: playwright
+        env:
+          ARGOS_E2E_RUN: gha-${{ github.run_id }}-${{ github.run_attempt }}
+        run: npx playwright test
+      - name: Encerrar recursos E2E desta execução
+        if: ${{ always() && steps.playwright.outcome != 'skipped' }}
+        env:
+          ARGOS_E2E_RUN: gha-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          containers=$(docker ps --all --quiet --filter "label=org.argos.dashboard.e2e=$ARGOS_E2E_RUN")
+          while IFS= read -r id; do
+            if [[ -n "$id" ]]; then docker rm -f "$id"; fi
+          done <<< "$containers"
+      - name: Conferir as evidências publicáveis
+        id: e2e_artifacts
+        if: ${{ !cancelled() && (steps.playwright.outcome == 'success' || steps.playwright.outcome == 'failure') }}
+        run: node e2e/check-publication.ts
+      - name: Publicar evidências do Playwright
+        if: ${{ !cancelled() && steps.e2e_artifacts.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: dashboard-playwright
+          path: e2e-results/publication/
+          if-no-files-found: error
+          retention-days: 7

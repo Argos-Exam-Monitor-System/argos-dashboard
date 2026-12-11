@@ -51,6 +51,7 @@ const labels = new Map<string, string>([
   ['evidence_id', 'ID da evidência'],
   ['previous_connection_id', 'Conexão anterior'],
   ['other_connection_id', 'Outra conexão aberta'],
+  ['removed_by', 'Professor responsável (ID)'],
 ])
 
 const browsers = new Map([
