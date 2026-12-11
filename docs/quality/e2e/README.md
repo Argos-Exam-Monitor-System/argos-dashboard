@@ -64,7 +64,7 @@ Os caminhos são relativos à raiz do Dashboard e estão ignorados pelo Git.
 
 | Evidência local                                                                       | Caminho                                       |
 | ------------------------------------------------------------------------------------- | --------------------------------------------- |
-| Confirmação dos cinco cenários                                                        | `e2e-results/publication/index.html`          |
+| Confirmação local mais recente dos cinco cenários                                     | `e2e-results/publication/index.html`          |
 | Resultados das três repetições                                                        | `.t53-validation.local/repeticoes/index.html` |
 | Falha controlada, captura da tela e trace auditado                                    | `.t53-validation.local/falha/`                |
 | Capturas da Sala de espera, Ao vivo, Histórico e Relatórios em 1440 × 900 e 390 × 844 | `.t53-validation.local/`                      |
@@ -90,4 +90,10 @@ registrou quatro cenários aprovados e uma falha em E2E-001 na revisão de integ
 A auditoria e o upload de `dashboard-playwright` foram concluídos. O trace mostra que o teste
 esperou pelo botão **Ampliar print**, mas a revisão de integração já usava **Ampliar captura de tela**
 como nome acessível. O seletor foi ajustado para reconhecer os dois rótulos no painel de detalhes
-do evento. A validação remota da correção segue pendente.
+do evento.
+
+Após integrar `develop` em `8b2db6b`, o commit `398afab` passou localmente no build, lint,
+formatação, nos 250 testes Vitest com cobertura, nos cinco cenários Playwright e no dry run do
+Stryker. O [Dashboard CI da correção](https://github.com/Argos-Exam-Monitor-System/argos-dashboard/actions/runs/48775144845)
+também aprovou os cinco cenários, confirmou a limpeza do ambiente e publicou o relatório auditado
+em `dashboard-playwright`.
