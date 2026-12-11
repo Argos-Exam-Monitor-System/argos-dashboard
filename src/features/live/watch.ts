@@ -129,10 +129,15 @@ export function watchLive(
         if (!syncing || (opened && !reconnecting && live)) updateEvent(change.event, true)
         return
       }
-      if (change.type === 'participant' && change.kind === 'left' && change.connectionId) {
+      if (
+        change.type === 'participant' &&
+        (change.kind === 'left' || change.kind === 'removed') &&
+        change.connectionId
+      ) {
         exits.set(change.participationId, {
           connectionId: change.connectionId,
           occurredAt: change.occurredAt,
+          kind: change.kind,
         })
       }
       if (change.type === 'session' && change.kind === 'code_changed')

@@ -195,6 +195,24 @@
 .live-confirm > button + button {
   margin-inline-start: 10px;
 }
+.live-requests {
+  margin-block: 20px 28px;
+  padding: 20px;
+  border: 1px solid var(--pergaminho-suave);
+  border-radius: 8px;
+  background: var(--creme);
+}
+.live-requests h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 500;
+}
+.live-requests .t17-muted {
+  margin-block: 6px 12px;
+}
+.live-requests .live-section-heading {
+  margin-block-end: 0;
+}
 .live-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) minmax(0, 1.3fr);
@@ -255,6 +273,20 @@
   gap: 10px;
   padding: 7px 9px;
   min-height: 48px;
+}
+.live-student-entry {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.live-student-entry .live-student {
+  min-width: 0;
+}
+.live-remove {
+  flex: none;
+  padding-inline: 8px;
+  min-height: 36px;
+  font-size: 13px;
 }
 .live-student small,
 .live-event small {
