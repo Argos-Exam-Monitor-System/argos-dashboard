@@ -25,7 +25,8 @@ async function layout(page: Page) {
 }
 
 async function openEvidence(page: Page) {
-  await page.getByRole('button', { name: 'Ampliar print' }).click()
+  const detail = page.getByRole('region', { name: 'Detalhes do evento' })
+  await detail.getByRole('button', { name: /^Ampliar (?:captura de tela|print)$/ }).click()
   const print = page.getByRole('dialog', { name: 'Print do evento' })
   await expect(print).toBeVisible()
   const image = print.getByRole('img', { name: 'Captura de tela associada ao evento' })

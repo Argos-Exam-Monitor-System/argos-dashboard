@@ -83,6 +83,11 @@ a entrada de rede vazia. A captura ocorreu após a autenticação, com os campos
   e geração real de PDFs ficam fora dessa validação.
 - O job `quality` do [Dashboard CI](../../../.github/workflows/ci.yml) está configurado para rodar
   o Playwright e publicar somente o conjunto auditado em `dashboard-playwright`, com retenção de
-  sete dias em **Actions → Dashboard CI → execução → Artifacts**. A consulta ao GitHub em
-  11/12/2026 encontrou zero execuções e zero PRs para a branch. A validação remota e o upload do
-  artefato seguem pendentes.
+  sete dias em **Actions → Dashboard CI → execução → Artifacts**.
+
+Em 11/12/2026, a [segunda tentativa do CI no PR #56](https://github.com/Argos-Exam-Monitor-System/argos-dashboard/actions/runs/48714202102/attempts/2)
+registrou quatro cenários aprovados e uma falha em E2E-001 na revisão de integração `ce68ba1`.
+A auditoria e o upload de `dashboard-playwright` foram concluídos. O trace mostra que o teste
+esperou pelo botão **Ampliar print**, mas a revisão de integração já usava **Ampliar captura de tela**
+como nome acessível. O seletor foi ajustado para reconhecer os dois rótulos no painel de detalhes
+do evento. A validação remota da correção segue pendente.

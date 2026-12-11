@@ -8,7 +8,7 @@
 - **Branch:** feature/t53-playwright
 - **Dependências formais:** T40-dashboard e T26.
 - **Dependências funcionais:** T09, T17 e T30.
-- **Status:** Implementada e verificada localmente. Execução no GitHub Actions e revisão pendentes.
+- **Status:** Implementada e verificada localmente. O CI do PR #56 reprovou o E2E-001. A validação remota da correção e a revisão seguem pendentes.
 
 ## 2. Objetivo
 
@@ -305,8 +305,8 @@ As integrações reais continuam vinculadas às respectivas issues e aos ensaios
 - [x] Repetições locais sem falhas intermitentes observadas.
 - [x] Testes unitários e análise estática aprovados.
 - [x] Disparo automático configurado no workflow existente.
-- [ ] Execução efetiva no GitHub Actions.
-- [ ] Falhas E2E impedem aprovação do pipeline.
+- [x] Execução efetiva no GitHub Actions, com falha no E2E-001 registrada no resumo da T42.
+- [x] Falhas E2E impedem aprovação do pipeline.
 - [x] Artefatos de teste disponíveis localmente.
 - [x] Instruções de execução local documentadas.
 - [x] Resultados e limitações registrados.
@@ -380,8 +380,8 @@ serviços responsáveis.
 
 **GitHub Actions.** O job `quality` foi estendido mantendo seu limite de 15 minutos.
 O relatório de cobertura continua em `vitest-coverage`. O artefato `dashboard-playwright`
-está configurado para upload apenas após a auditoria e para retenção de sete dias. A execução
-remota e a disponibilização efetiva do artefato dependem da publicação autorizada da branch.
+foi disponibilizado após a auditoria na execução que reprovou o E2E-001. A retenção configurada
+é de sete dias. O resumo para a T42 registra a causa e o estado da revalidação.
 
 ### Evidências e verificação visual
 
