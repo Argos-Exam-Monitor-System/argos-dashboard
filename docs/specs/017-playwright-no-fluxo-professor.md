@@ -385,6 +385,9 @@ remota e a disponibilização efetiva do artefato dependem da publicação autor
 
 ### Evidências e verificação visual
 
+O [resumo técnico para a T42](../quality/e2e/README.md) reúne os resultados por cenário e os
+caminhos das evidências locais.
+
 - A confirmação final está em `e2e-results/publication/index.html` e as três repetições
   estão em `.t53-validation.local/repeticoes/index.html`.
 - Uma execução controlada com falha após os downloads retornou código 1. O relatório
