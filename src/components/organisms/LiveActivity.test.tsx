@@ -274,10 +274,11 @@ it('expõe todos os valores extensos no painel focável e mantém a ação de an
     />,
   )
   const details = screen.getByRole('region', { name: 'Detalhes do evento' })
-  expect(details).toHaveAttribute('tabindex', '0')
-  expect(within(details).getByText('campo_69').closest('dt')?.nextElementSibling?.textContent).toBe(
-    token + '69',
-  )
+  const information = within(details).getByRole('region', { name: 'Informações do evento' })
+  expect(information).toHaveAttribute('tabindex', '0')
+  expect(
+    within(information).getByText('campo_69').closest('dt')?.nextElementSibling?.textContent,
+  ).toBe(token + '69')
   await userEvent.click(within(details).getByRole('button', { name: 'Marcar como analisado' }))
   expect(review).toHaveBeenCalledExactlyOnceWith(event.id)
 })

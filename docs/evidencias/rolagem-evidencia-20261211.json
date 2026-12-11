@@ -1,0 +1,80 @@
+{
+  "date": "2026-12-11",
+  "base_ref": "develop",
+  "base_commit": "a56ada3",
+  "scope": "Altura máxima e rolagem dos detalhes; rodapé de análise separado no Ao vivo e Histórico",
+  "synthetic_data_only": true,
+  "build": "PASS (aviso preexistente de chunk > 500 kB)",
+  "lint": "PASS",
+  "format": "PASS",
+  "test_files": 13,
+  "tests": 259,
+  "failures": 0,
+  "browser": "Microsoft Edge headless via Playwright, autorizado pelo Murilo",
+  "browser_checks": [
+    {
+      "viewport": [1440, 900],
+      "long_text_scrolls": true,
+      "details_height": 384,
+      "max_height": "384px",
+      "footer_stays_in_place": true,
+      "keyboard_scroll": true,
+      "horizontal_overflow": false,
+      "review_action": "PASS"
+    },
+    {
+      "viewport": [900, 900],
+      "long_text_scrolls": true,
+      "details_height": 384,
+      "max_height": "384px",
+      "footer_stays_in_place": true,
+      "keyboard_scroll": true,
+      "horizontal_overflow": false,
+      "review_action": "PASS"
+    },
+    {
+      "viewport": [390, 844],
+      "long_text_scrolls": true,
+      "details_height": 380,
+      "max_height": "379.8px",
+      "footer_stays_in_place": true,
+      "keyboard_scroll": true,
+      "horizontal_overflow": false,
+      "review_action": "PASS"
+    },
+    {
+      "viewport": [390, 667],
+      "long_text_scrolls": true,
+      "details_height": 300,
+      "max_height": "300.15px",
+      "footer_stays_in_place": true,
+      "keyboard_scroll": true,
+      "horizontal_overflow": false,
+      "review_action": "PASS"
+    },
+    {
+      "mode": "short",
+      "result": "PASS"
+    },
+    {
+      "mode": "record",
+      "result": "PASS"
+    },
+    {
+      "mode": "readonly",
+      "result": "PASS"
+    },
+    {
+      "mode": "reviewed",
+      "result": "PASS"
+    }
+  ],
+  "screenshots": {
+    "desktop": "rolagem-evidencia-20261211/desktop.png",
+    "mobile": "rolagem-evidencia-20261211/mobile.png"
+  },
+  "limitations": [
+    "Componente real renderizado em página temporária com fonte mock sintética; sem novo ensaio autenticado da pilha completa",
+    "Sem deploy; revisão humana pendente"
+  ]
+}
